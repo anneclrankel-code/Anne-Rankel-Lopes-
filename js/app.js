@@ -47,6 +47,13 @@ async function start() {
   }
   const session = await safe(() => db.session());
   if (!session) return renderLogin();
+  // O mesmo banco guarda outros apps: só entra quem está na lista de acesso da agenda.
+  let ok = false;
+  try { ok = await db.hasAccess(); } catch { return renderLogin('Não foi possível conferir o acesso. Verifique a internet e tente de novo.'); }
+  if (!ok) {
+    await safe(() => db.logout());
+    return renderLogin('Este e-mail ainda não tem acesso à agenda. Peça para liberarem o acesso no Supabase.');
+  }
   await loadAll();
   $('#tabs').hidden = false;
   render();

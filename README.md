@@ -73,24 +73,36 @@ Depois de publicar (Parte 3), é só abrir o endereço do app para testar.
 O **Supabase** é um serviço que guarda os dados na nuvem e cuida do login. O plano gratuito é
 mais do que suficiente para um estúdio.
 
+> 📦 **Um projeto para os três apps.** O plano gratuito permite só 2 projetos ativos, então a agenda
+> da Fabi, o Salão em Casa e o AllSet usam o **mesmo** projeto, cada um no seu *schema* (uma área
+> separada do banco): `agenda_fabi`, `salao` e `allset`. Regras de segurança garantem que um app
+> não enxerga os dados do outro.
+
 1. Entre em **supabase.com**, clique em **Start your project** e crie uma conta (pode ser com o GitHub).
-2. Clique em **New project**. Dê o nome `fabi-tsunemi`, crie uma senha forte para o banco (guarde-a)
+2. Clique em **New project**. Dê um nome (ex.: `apps-anne`), crie uma senha forte para o banco (guarde-a)
    e escolha a região **South America (São Paulo)**. Clique em **Create new project** e espere uns 2 minutos.
-3. **Criar as tabelas:** no menu da esquerda, abra **SQL Editor** → **New query**. Abra o arquivo
-   [`supabase/schema.sql`](supabase/schema.sql) deste projeto, copie todo o texto, cole lá e clique em **Run**.
-   Deve aparecer “Success”. Isso cria as tabelas e os 3 serviços de teste.
-   > **Já tinha feito isso na V1?** Então rode também o arquivo [`supabase/migracao-v2.sql`](supabase/migracao-v2.sql)
-   > (mesmo caminho: SQL Editor → New query → colar → Run). Ele adiciona o campo para vários serviços por agendamento.
-4. **Deixar o login só para a Fabi:**
-   - Vá em **Authentication** → **Sign In / Providers** (ou **Providers**) e **desligue** a opção
-     **Allow new users to sign up**. Assim ninguém mais consegue criar conta.
-   - Vá em **Authentication** → **Users** → **Add user** → **Create new user**. Coloque o e-mail e uma
+3. **Criar as tabelas dos três apps:** no menu da esquerda, abra **SQL Editor** → **New query**. Abra o arquivo
+   [`supabase/estrutura-3-apps.sql`](supabase/estrutura-3-apps.sql), copie todo o texto, cole lá e clique em **Run**.
+   Avisos como “already exists, skipping” são normais (o arquivo pode ser rodado de novo sem duplicar nada).
+   > Ele **apaga** as tabelas antigas da agenda no schema `public` (da V1/V2), se existirem.
+4. **Liberar os schemas para o app:** **Project Settings** (engrenagem) → **Data API** (ou **API**) →
+   **Exposed schemas**: adicione `agenda_fabi`, `salao` e `allset` e salve.
+5. **Criar o login da Fabi e liberar o acesso:**
+   - **Authentication** → **Users** → **Add user** → **Create new user**. Coloque o e-mail e uma
      senha da Fabi e marque **Auto Confirm User**. É com esse e-mail e senha que ela vai entrar no app.
-5. **Pegar os dados de conexão:** vá em **Project Settings** (engrenagem) → **API** (ou **Data API** /
+   - Volte ao **SQL Editor** e rode (trocando o e-mail):
+     ```sql
+     insert into plataforma.acessos (app_id, user_id)
+       select 'agenda_fabi', id from auth.users where email = 'email-da-fabi@exemplo.com'
+     on conflict do nothing;
+     ```
+   - Deixe a opção **Allow new users to sign up** **ligada** (o AllSet precisa dela). Não tem risco:
+     quem cria conta sozinho não está na lista de acesso e não vê nada da agenda.
+6. **Pegar os dados de conexão:** vá em **Project Settings** (engrenagem) → **API** (ou **Data API** /
    **API Keys**). Copie:
    - o **Project URL** (algo como `https://abcdefgh.supabase.co`);
    - a chave **anon public** (um texto comprido que começa com `eyJ…`, ou a **publishable key** `sb_publishable_…`).
-6. No GitHub, abra o arquivo [`js/config.js`](js/config.js), clique no lápis ✏️ (Edit) e cole os dois
+7. No GitHub, abra o arquivo [`js/config.js`](js/config.js), clique no lápis ✏️ (Edit) e cole os dois
    valores entre as aspas:
    ```js
    export const CONFIG = {
@@ -102,7 +114,7 @@ mais do que suficiente para um estúdio.
 
 > 🔒 **Essa chave pode ficar no código?** Sim. A chave “anon/publishable” é feita para ficar no
 > app. Quem protege os dados é o login: as regras criadas no passo 3 só deixam ler e gravar quem
-> entrou com a conta da Fabi. **Nunca** coloque a chave `service_role`/`secret` no app.
+> está na lista de acesso da agenda (passo 5). O mesmo `js/config.js` vale para o Salão em Casa. **Nunca** coloque a chave `service_role`/`secret` no app.
 
 A partir daí o app pede e-mail e senha, e os dados ficam salvos na nuvem — dá para usar no
 celular e no computador ao mesmo tempo.
@@ -144,7 +156,7 @@ Pronto: aparece o ícone “Fabi Tsunemi” na tela, e o app abre em tela cheia.
   - `js/app.js` — telas
   - `js/config.js` — endereço e chave do Supabase
   - `sw.js` + `manifest.webmanifest` + `icons/` — instalação como app (PWA)
-  - `supabase/schema.sql` — tabelas e regras de segurança
+  - `supabase/estrutura-3-apps.sql` — schemas, tabelas e regras de segurança dos três apps
 - Rodar no computador: `python3 -m http.server 8080` (ou `npm start`) e abrir `http://localhost:8080`.
 - Testes das regras: `npm test` (precisa do Node.js 20+).
 - Ao mudar arquivos do app, troque o nome do cache em `sw.js` (ex.: `fabi-tsunemi-v2` → `v3`) para os

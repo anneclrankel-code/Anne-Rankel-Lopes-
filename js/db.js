@@ -11,7 +11,8 @@ let sb = null;
 async function client() {
   if (!sb) {
     const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm');
-    sb = createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey);
+    // Os dados da agenda ficam no schema próprio dela (agenda_fabi), no projeto compartilhado com os outros apps.
+    sb = createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey, { db: { schema: 'agenda_fabi' } });
   }
   return sb;
 }
@@ -32,6 +33,10 @@ const remote = {
   },
   async logout() {
     await (await client()).auth.signOut();
+  },
+  /** Este e-mail está na lista de acesso da agenda? (plataforma.acessos, no Supabase) */
+  async hasAccess() {
+    return check(await (await client()).rpc('tenho_acesso')) === true;
   },
   async list(table) {
     return check(await (await client()).from(table).select('*'));
@@ -78,6 +83,7 @@ const local = {
   async session() { return { demo: true }; },
   async login() {},
   async logout() {},
+  async hasAccess() { return true; },
   async list(table) { return structuredClone(mem[table]); },
   async insert(table, row) {
     const r = { id: uid(), created_at: new Date().toISOString(), ...row };
