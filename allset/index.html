@@ -856,7 +856,7 @@ function viagemView(id){
       ${dict&&!dictDenied?`<button type="button" class="mic ${listening?"live":""}" id="mic" data-act="mic" aria-label="Adicionar por voz">🎤</button>`:""}
       <button type="submit" class="go" aria-label="Adicionar">＋</button></form>
       ${vs.length?`<p class="bloco-l">Vai para a lista de:</p><div class="chips rolar" role="radiogroup" aria-label="Vai para a lista de">${[["geral","🧳","Todos"]].concat(vs.map(v=>[v.id,iconePerfil(v),v.nome])).map(([vid,ic,nm])=>`<button type="button" role="radio" aria-checked="${para===vid}" class="chip ${para===vid?"on":""}" data-act="para" data-id="${vid}">${ic} ${esc(nm)}</button>`).join("")}</div>`:""}
-      <p class="hint ${listening?"live":""}" id="hint">${listening?"Ouvindo… ex.: “protetor solar e chinelo” ou “peguei o carregador”":(dict&&!dictDenied?"🎤 Diga os itens para incluir, ou “peguei…” para marcar como levado.":"Separe itens por vírgula. Comece com “peguei” para marcar como levado.")}</p></section>`;
+      <p class="hint ${listening?"live":""}" id="hint">${listening?"Ouvindo… ex.: “protetor solar e chinelo” ou “peguei o carregador”":(dict&&!dictDenied?"🎤 Diga os itens para incluir, ou “peguei…” para marcar como levado.":"Separe vários itens por vírgula.")}</p></section>`;
   }
   const faltam = t.itens.filter(i=>!i.levado).length;
   const agr = vs.length ? state.agrupar : "categoria";
