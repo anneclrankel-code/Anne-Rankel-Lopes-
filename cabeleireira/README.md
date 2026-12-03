@@ -49,7 +49,29 @@ No iPhone: abra o link no **Safari** → botão **Compartilhar** (quadrado com s
 > Por isso existem a **planilha** e o botão **Salvar cópia**. O app avisa (faixa amarela) quando
 > passa uma semana sem nenhuma cópia.
 
-## Ligar a planilha Google (uns 10 minutos, feito uma vez)
+## Ligar a nuvem (Supabase) — recomendado
+
+Quando o banco de dados está configurado em [`../js/config.js`](../js/config.js) (o mesmo da agenda da
+Fabi, veja a Parte 2 do [README principal](../README.md)), a seção dos Ajustes passa a se chamar
+**Cópia na nuvem** e substitui a planilha. Funciona do mesmo jeito: o celular continua sendo o lugar
+principal dos dados, e o app envia a cópia completa quando tem internet.
+
+1. No Supabase, rode o [`supabase/estrutura-3-apps.sql`](../supabase/estrutura-3-apps.sql) e libere o schema
+   `salao` em **Exposed schemas** (passos 3 e 4 da Parte 2 do README principal).
+2. **Authentication → Users → Add user → Create new user**: e-mail e senha dela, com **Auto Confirm User**.
+3. No **SQL Editor**, libere o acesso (trocando o e-mail):
+   ```sql
+   insert into plataforma.acessos (app_id, user_id)
+     select 'salao', id from auth.users where email = 'email-dela@exemplo.com'
+   on conflict do nothing;
+   ```
+4. No celular dela: **Ajustes → Cópia na nuvem → Ligar a nuvem**. Digite o e-mail e a senha e toque em
+   **Entrar e ligar**. Se o celular estiver vazio (novo ou apagado), o app oferece trazer os dados da nuvem.
+
+A mesma proteção da planilha vale aqui: se a nuvem tiver **mais** atendimentos que o celular, o app
+não envia sozinho e mostra os botões **Trazer dados da nuvem** e **Enviar mesmo assim**.
+
+## Ligar a planilha Google (alternativa, quando o banco não está configurado)
 
 Faça isso **com a conta Google dela**, de preferência num computador.
 
@@ -116,12 +138,13 @@ do arquivo (pede confirmação).
     custo dos produtos, lucro, lista inicial de tipos e subtipos). Testado.
   - `js/store.js` — banco no aparelho (IndexedDB).
   - `js/sync.js` — envio e leitura da planilha.
+  - `js/cloud.js` — envio e leitura da nuvem (Supabase, schema `salao`). Usa o `../js/config.js` da raiz.
   - `js/app.js` — telas.
   - `google-apps-script/Codigo.gs` — script da planilha.
   - `sw.js`, `manifest.webmanifest`, `icons/` — instalação e funcionamento offline.
 - Rodar no computador (na raiz do repositório): `python3 -m http.server 8080` e abrir
   `http://localhost:8080/cabeleireira/`.
-- Testes: `npm test` na raiz (Node 20+). Os testes deste app estão em `tests/cabeleireira.test.mjs`.
+- Testes: `npm test` na raiz (Node 20+). Os testes deste app estão em `tests/cabeleireira.test.mjs` e `tests/nuvem.test.mjs`.
 - Ao mudar arquivos, troque a versão em `sw.js` (`salao-em-casa-v1` → `v2`). O celular abre a
   versão guardada e baixa a nova em segundo plano; ela aparece na próxima vez que o app for aberto.
 

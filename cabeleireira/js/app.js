@@ -2,6 +2,14 @@
 import * as L from './logic.js';
 import * as db from './store.js';
 import * as sync from './sync.js';
+import * as cloud from './cloud.js';
+
+// Para onde vai a cópia: o banco Supabase (se js/config.js estiver preenchido) ou a planilha Google.
+const NUVEM = cloud.configured;
+const ALVO = NUVEM
+  ? { nome: 'nuvem', Nome: 'Nuvem', da: 'da nuvem', na: 'na nuvem', titulo: 'Cópia na nuvem' }
+  : { nome: 'planilha', Nome: 'Planilha', da: 'da planilha', na: 'na planilha', titulo: 'Planilha Google' };
+const linkedNow = () => (NUVEM ? !!settings.cloudLinked : !!settings.sheetUrl);
 
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
@@ -11,7 +19,7 @@ let visits = [];
 let types = [];    // V2: tipos de produto (ex.: Química)
 let subtypes = []; // V2: subtipos (ex.: Água oxigenada), com os nomes das características
 let products = []; // V2: produtos que ela usa
-let settings = {}; // { sheetUrl, senha, fontSize, lastSync, lastExport, syncError, syncErrorCode, dirty, lastAssistant, lastQty }
+let settings = {}; // { sheetUrl, senha, cloudLinked, cloudEmail, fontSize, lastSync, lastExport, syncError, syncErrorCode, dirty, lastAssistant, lastQty }
 
 const S = {
   tab: 'atender', // 'atender' | 'receber' | 'ajustes'
@@ -299,15 +307,29 @@ function viewAjustes() {
     ${g.items.map((s) => `<button class="row" data-act="editar-servico" data-id="${esc(s.id)}"><span>${esc(s.name)}</span><span>${L.money(s.price)} ›</span></button>`).join('')}`).join('');
   const sizes = [['normal', 'Normal'], ['grande', 'Grande'], ['enorme', 'Muito grande']];
   const cur = settings.fontSize || 'grande';
-  const linked = !!settings.sheetUrl;
-  let sheetStatus = 'Ainda não ligada.';
+  const linked = linkedNow();
+  let sheetStatus = NUVEM ? 'Ainda não ligada.' : 'Ainda não ligada.';
   if (linked) {
     if (S.syncing) sheetStatus = 'Enviando…';
     else if (settings.syncError) sheetStatus = `<span class="bad">Não enviou: ${esc(settings.syncError)}</span>`;
     else if (settings.dirty) sheetStatus = 'Tem mudanças esperando internet para enviar.';
     else if (settings.lastSync) sheetStatus = `<span class="ok">Tudo copiado. Última vez: ${L.fmtDateTime(settings.lastSync)}.</span>`;
     else sheetStatus = 'Ligada. Ainda não enviou nada.';
+    if (NUVEM && settings.cloudEmail) sheetStatus += `<br><span class="muted">Conta: ${esc(settings.cloudEmail)}</span>`;
   }
+  const formLigar = NUVEM ? `
+      <label class="lbl" for="nuvem-email">E-mail</label>
+      <input id="nuvem-email" class="field" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(settings.cloudEmail || '')}" />
+      <label class="lbl" for="nuvem-senha">Senha</label>
+      <input id="nuvem-senha" class="field" type="password" autocomplete="current-password" />
+      <button class="act" data-act="ligar-nuvem">Entrar e ligar</button>
+      ${linked ? '<button class="link danger-text" data-act="desligar-nuvem">Desligar a nuvem</button>' : ''}` : `
+      <label class="lbl" for="sheet-url">Endereço do script (termina em /exec)</label>
+      <input id="sheet-url" class="field" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(settings.sheetUrl || '')}" />
+      <label class="lbl" for="sheet-senha">Senha do script</label>
+      <input id="sheet-senha" class="field" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(settings.senha || '')}" />
+      <button class="act" data-act="ligar-planilha">Salvar ligação</button>
+      ${linked ? '<button class="link danger-text" data-act="desligar-planilha">Desligar a planilha</button>' : ''}`;
   return `
   <h1>Ajustes</h1>
 
@@ -342,21 +364,16 @@ function viewAjustes() {
   </section>
 
   <section class="box">
-    <h2>Planilha Google</h2>
-    <p class="muted small">Quando tiver internet, o app copia tudo para a planilha. Peça ajuda para ligar (veja o passo a passo no README).</p>
+    <h2>${ALVO.titulo}</h2>
+    <p class="muted small">Quando tiver internet, o app copia tudo para a ${ALVO.nome}. Peça ajuda para ligar (veja o passo a passo no README).</p>
     <p class="small">${sheetStatus}</p>
     ${linked ? `
       <button class="act" data-act="sync-agora">Enviar agora</button>
       ${settings.syncErrorCode === 'menos' ? '<button class="act danger" data-act="sync-forcar">Enviar mesmo assim</button>' : ''}
-      <button class="back" data-act="puxar">Trazer dados da planilha</button>` : ''}
+      <button class="back" data-act="puxar">Trazer dados ${ALVO.da}</button>` : ''}
     <details ${linked ? '' : 'open'}>
-      <summary>${linked ? 'Mudar a ligação' : 'Ligar a planilha'}</summary>
-      <label class="lbl" for="sheet-url">Endereço do script (termina em /exec)</label>
-      <input id="sheet-url" class="field" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(settings.sheetUrl || '')}" />
-      <label class="lbl" for="sheet-senha">Senha do script</label>
-      <input id="sheet-senha" class="field" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(settings.senha || '')}" />
-      <button class="act" data-act="ligar-planilha">Salvar ligação</button>
-      ${linked ? '<button class="link danger-text" data-act="desligar-planilha">Desligar a planilha</button>' : ''}
+      <summary>${linked ? 'Mudar a ligação' : `Ligar a ${ALVO.nome}`}</summary>
+      ${formLigar}
     </details>
   </section>
 
@@ -782,9 +799,30 @@ const actions = {
     await saveSettings({ sheetUrl: '', senha: '', syncError: null, syncErrorCode: null, dirty: false });
     render();
   },
+  // nuvem (Supabase)
+  async 'ligar-nuvem'() {
+    const email = document.getElementById('nuvem-email').value.trim();
+    const senha = document.getElementById('nuvem-senha').value;
+    if (!email || !senha) { toast('Digite o e-mail e a senha.', 'bad'); return; }
+    if (!navigator.onLine) { toast('Sem internet agora.', 'bad'); return; }
+    try {
+      toast('Entrando…');
+      await cloud.login(email, senha);
+    } catch (e) { toast(e.message, 'bad'); return; }
+    await saveSettings({ cloudLinked: true, cloudEmail: email, syncError: null, syncErrorCode: null });
+    // Celular sem atendimentos (novo ou apagado): primeiro tenta trazer o que já existe na nuvem.
+    if (!visits.some((v) => !v.deleted)) { await pullFromSheet(false); return; }
+    await doSync(true);
+  },
+  async 'desligar-nuvem'() {
+    if (!confirm('Desligar a nuvem? Os dados que já estão lá continuam lá.')) return;
+    try { await cloud.logout(); } catch { /* sem internet: desliga só no celular */ }
+    await saveSettings({ cloudLinked: false, syncError: null, syncErrorCode: null, dirty: false });
+    render();
+  },
   'sync-agora'() { doSync(true); },
   'sync-forcar'() {
-    if (confirm('A planilha tem mais atendimentos que o celular. Enviar mesmo assim vai TROCAR os dados da planilha pelos do celular. Continuar?')) doSync(true, true);
+    if (confirm(`A ${ALVO.nome} tem mais atendimentos que o celular. Enviar mesmo assim vai TROCAR os dados ${ALVO.da} pelos do celular. Continuar?`)) doSync(true, true);
   },
   puxar() { pullFromSheet(true); },
 };
@@ -850,19 +888,24 @@ function changed() {
 }
 
 function scheduleSync(delay = 2500) {
-  if (!settings.sheetUrl) return;
+  if (!linkedNow()) return;
   clearTimeout(syncTimer);
   syncTimer = setTimeout(() => doSync(false), delay);
 }
 
 async function doSync(manual, force = false) {
-  if (!settings.sheetUrl || S.syncing) return;
+  if (!linkedNow() || S.syncing) return;
   if (!navigator.onLine) { if (manual) toast('Sem internet agora. O app envia quando a internet voltar.'); return; }
   S.syncing = true; if (S.screen === 'ajustes') render();
   try {
-    await sync.push(settings.sheetUrl, settings.senha, L.fullSnapshot(allData()), force);
+    if (NUVEM) {
+      if (!(await cloud.session())) throw Object.assign(new Error('Entre de novo com o e-mail e a senha (em Mudar a ligação).'), { code: 'login' });
+      await cloud.push(L.fullSnapshot(allData()), force);
+    } else {
+      await sync.push(settings.sheetUrl, settings.senha, L.fullSnapshot(allData()), force);
+    }
     await saveSettings({ dirty: false, lastSync: new Date().toISOString(), syncError: null, syncErrorCode: null });
-    if (manual) toast('Planilha atualizada ✓', 'ok');
+    if (manual) toast(`${ALVO.Nome} atualizada ✓`, 'ok');
   } catch (e) {
     await saveSettings({ syncError: e.message, syncErrorCode: e.code || null });
     if (manual) toast(e.message, 'bad');
@@ -875,14 +918,14 @@ async function doSync(manual, force = false) {
 async function pullFromSheet(askedByUser) {
   if (!navigator.onLine) { toast('Sem internet agora.', 'bad'); return; }
   try {
-    toast('Buscando na planilha…');
-    const data = await sync.pull(settings.sheetUrl, settings.senha);
+    toast(`Buscando ${ALVO.na}…`);
+    const data = NUVEM ? await cloud.pull() : await sync.pull(settings.sheetUrl, settings.senha);
     const remoteVisits = (data?.visits || []).length;
-    if (!askedByUser && !remoteVisits) { await doSync(true); return; } // planilha vazia: só envia
-    if (await restore(data, 'da planilha')) {
+    if (!askedByUser && !remoteVisits) { await doSync(true); return; } // vazia: só envia
+    if (await restore(data, ALVO.da)) {
       await saveSettings({ dirty: false, lastSync: new Date().toISOString(), syncError: null, syncErrorCode: null });
       go('receber', 'receber');
-      toast('Dados trazidos da planilha ✓', 'ok');
+      toast(`Dados trazidos ${ALVO.da} ✓`, 'ok');
     } else render();
   } catch (e) {
     await saveSettings({ syncError: e.message, syncErrorCode: e.code || null });
