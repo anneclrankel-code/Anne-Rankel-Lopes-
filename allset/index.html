@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>AllSet · Viagens</title>
+<title>AllSet</title>
+<meta name="description" content="Organização da casa: viagens, compras, tarefas, manutenção, agenda e festas">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%A7%B3%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -350,10 +351,18 @@ input[type=date]{min-height:52px;min-width:0;max-width:100%;-webkit-appearance:n
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
+<link rel="stylesheet" href="modulos.css">
 </head>
 <body>
 <div id="app"></div>
 <div id="toast"></div>
+<script src="logica.js"></script>
+<script src="base.js"></script>
+<script src="compras.js"></script>
+<script src="tarefas.js"></script>
+<script src="manutencao.js"></script>
+<script src="agenda.js"></script>
+<script src="festas.js"></script>
 <script>
 // Usado só quando a base de dados não está disponível (modo demonstração).
 const SEED_DEMO = {"modelos": {"essencial": {"nome": "Essencial", "icone": "🧳", "descricao": "Itens do grupo, em toda viagem", "ordem": 0, "sempre": true, "itens": [{"nome": "Cartão e um pouco de dinheiro", "categoria": "Documentos", "qtd": 1}, {"nome": "Carregador extra ou power bank", "categoria": "Eletrônicos", "qtd": 1}, {"nome": "Pasta de dente", "categoria": "Higiene", "qtd": 1}, {"nome": "Shampoo, condicionador e sabonete", "categoria": "Higiene", "qtd": 1}, {"nome": "Kit farmácia (analgésico, curativo, antialérgico)", "categoria": "Saúde", "qtd": 1}, {"nome": "Sacola para roupa suja", "categoria": "Acessórios", "qtd": 1}, {"nome": "Desligar o registro do gás", "categoria": "Antes de sair", "qtd": 1}, {"nome": "Tirar o lixo", "categoria": "Antes de sair", "qtd": 1}, {"nome": "Fechar janelas e trancar portas", "categoria": "Antes de sair", "qtd": 1}, {"nome": "Tirar aparelhos da tomada", "categoria": "Antes de sair", "qtd": 1}, {"nome": "Pedir para alguém regar as plantas", "categoria": "Antes de sair", "qtd": 1}]}, "praia": {"nome": "Praia", "icone": "🏖️", "descricao": "Sol, mar e calor", "ordem": 1, "sempre": false, "itens": [{"nome": "Roupa de banho", "categoria": "Roupas", "qtd": 2, "porPessoa": true}, {"nome": "Chinelo ou sandália", "categoria": "Calçados", "qtd": 1, "porPessoa": true}, {"nome": "Chapéu ou boné", "categoria": "Acessórios", "qtd": 1, "porPessoa": true}, {"nome": "Óculos de sol", "categoria": "Acessórios", "qtd": 1, "porPessoa": true}, {"nome": "Protetor solar", "categoria": "Saúde", "qtd": 1}, {"nome": "Pós-sol", "categoria": "Saúde", "qtd": 1}, {"nome": "Repelente", "categoria": "Saúde", "qtd": 1}, {"nome": "Canga ou toalha de praia", "categoria": "Acessórios", "qtd": 2}, {"nome": "Bolsa térmica", "categoria": "Acessórios", "qtd": 1}]}, "campo": {"nome": "Campo e trilha", "icone": "⛺", "descricao": "Sítio, camping, natureza", "ordem": 4, "sempre": false, "itens": [{"nome": "Tênis de trilha ou bota", "categoria": "Calçados", "qtd": 1, "porPessoa": true}, {"nome": "Capa de chuva", "categoria": "Roupas", "qtd": 1, "porPessoa": true}, {"nome": "Garrafa de água", "categoria": "Acessórios", "qtd": 1, "porPessoa": true}, {"nome": "Repelente", "categoria": "Saúde", "qtd": 1}, {"nome": "Kit de primeiros socorros", "categoria": "Saúde", "qtd": 1}, {"nome": "Lanterna", "categoria": "Acessórios", "qtd": 1}, {"nome": "Mochila pequena", "categoria": "Acessórios", "qtd": 1}, {"nome": "Saco de dormir", "categoria": "Acessórios", "qtd": 1, "porPessoa": true}]}, "trabalho": {"nome": "Trabalho", "icone": "💼", "descricao": "Reuniões e eventos", "ordem": 5, "sempre": false, "itens": [{"nome": "Notebook e carregador", "categoria": "Trabalho", "qtd": 1}, {"nome": "Adaptador HDMI / USB-C", "categoria": "Trabalho", "qtd": 1}, {"nome": "Crachá e documentos da empresa", "categoria": "Trabalho", "qtd": 1}, {"nome": "Bloco de notas e caneta", "categoria": "Trabalho", "qtd": 1}, {"nome": "Roupa social", "categoria": "Roupas", "porDia": 1, "porPessoa": true, "soAdulto": true}, {"nome": "Sapato social", "categoria": "Calçados", "qtd": 1, "porPessoa": true, "soAdulto": true}]}, "internacional": {"nome": "Internacional", "icone": "✈️", "descricao": "Fora do Brasil", "ordem": 6, "sempre": false, "itens": [{"nome": "Passaporte", "categoria": "Documentos", "qtd": 1, "porPessoa": true}, {"nome": "Visto (se necessário)", "categoria": "Documentos", "qtd": 1, "porPessoa": true}, {"nome": "Seguro viagem", "categoria": "Documentos", "qtd": 1}, {"nome": "Cópias dos documentos", "categoria": "Documentos", "qtd": 1}, {"nome": "Comprovantes de hospedagem e passagem", "categoria": "Documentos", "qtd": 1}, {"nome": "Cartão internacional ou moeda local", "categoria": "Documentos", "qtd": 1}, {"nome": "Adaptador de tomada", "categoria": "Eletrônicos", "qtd": 1}, {"nome": "Chip ou eSIM internacional", "categoria": "Eletrônicos", "qtd": 1}]}, "resort": {"nome": "Resort na praia", "icone": "🏝️", "descricao": "Piscina e praia", "ordem": 2, "sempre": false, "itens": [{"nome": "Roupa de banho", "categoria": "Roupas", "porPessoa": true, "porDia": 0.5, "extra": 1}, {"nome": "Saída de praia ou bermuda leve", "categoria": "Roupas", "porPessoa": true, "qtd": 2}, {"nome": "Roupa para o jantar", "categoria": "Roupas", "porPessoa": true, "porDia": 0.5}, {"nome": "Chinelo ou sandália", "categoria": "Calçados", "porPessoa": true, "qtd": 1}, {"nome": "Chapéu ou boné", "categoria": "Acessórios", "porPessoa": true, "qtd": 1}, {"nome": "Óculos de sol", "categoria": "Acessórios", "porPessoa": true, "qtd": 1}, {"nome": "Óculos de natação", "categoria": "Acessórios", "porPessoa": true, "soCrianca": true, "qtd": 1}, {"nome": "Boia ou colete infantil", "categoria": "Acessórios", "porPessoa": true, "soCrianca": true, "qtd": 1}, {"nome": "Protetor solar", "categoria": "Saúde", "qtd": 1}, {"nome": "Pós-sol", "categoria": "Saúde", "qtd": 1}, {"nome": "Repelente", "categoria": "Saúde", "qtd": 1}, {"nome": "Bolsa de praia", "categoria": "Acessórios", "qtd": 1}, {"nome": "Saco impermeável para roupa molhada", "categoria": "Acessórios", "qtd": 1}, {"nome": "Capa à prova d'água para o celular", "categoria": "Eletrônicos", "qtd": 1}]}, "hotel-fazenda": {"nome": "Hotel fazenda", "icone": "🐴", "descricao": "Piscina e natureza", "ordem": 3, "sempre": false, "itens": [{"nome": "Roupa de banho", "categoria": "Roupas", "porPessoa": true, "qtd": 2}, {"nome": "Calça comprida para cavalgada e trilha", "categoria": "Roupas", "porPessoa": true, "qtd": 1}, {"nome": "Blusa leve para a noite", "categoria": "Roupas", "porPessoa": true, "qtd": 1}, {"nome": "Tênis ou bota que pode sujar", "categoria": "Calçados", "porPessoa": true, "qtd": 1}, {"nome": "Chinelo ou sandália", "categoria": "Calçados", "porPessoa": true, "qtd": 1}, {"nome": "Chapéu ou boné", "categoria": "Acessórios", "porPessoa": true, "qtd": 1}, {"nome": "Boia ou colete infantil", "categoria": "Acessórios", "porPessoa": true, "soCrianca": true, "qtd": 1}, {"nome": "Roupa extra para brincar ao ar livre", "categoria": "Roupas", "porPessoa": true, "qtd": 2, "soCrianca": true}, {"nome": "Protetor solar", "categoria": "Saúde", "qtd": 1}, {"nome": "Repelente", "categoria": "Saúde", "qtd": 1}, {"nome": "Pomada para picada de inseto", "categoria": "Saúde", "qtd": 1}, {"nome": "Lanterna", "categoria": "Acessórios", "qtd": 1}, {"nome": "Saco para roupa molhada ou suja", "categoria": "Acessórios", "qtd": 1}]}, "urbana": {"nome": "Urbana", "icone": "🏙️", "descricao": "Cidade, passeios e restaurantes", "ordem": 7, "sempre": false, "itens": [{"nome": "Tênis confortável para caminhar", "categoria": "Calçados", "porPessoa": true, "qtd": 1}, {"nome": "Roupa para sair à noite", "categoria": "Roupas", "porPessoa": true, "qtd": 2, "soAdulto": true}, {"nome": "Garrafa de água", "categoria": "Acessórios", "porPessoa": true, "qtd": 1}, {"nome": "Mochila ou bolsa pequena de passeio", "categoria": "Acessórios", "porPessoa": true, "soAdulto": true, "qtd": 1}, {"nome": "Carregador extra ou power bank", "categoria": "Eletrônicos", "qtd": 1}, {"nome": "Guarda-chuva pequeno", "categoria": "Acessórios", "qtd": 1}, {"nome": "Ingressos e reservas (no celular ou impressos)", "categoria": "Documentos", "qtd": 1}, {"nome": "Cartão de transporte ou app de mobilidade", "categoria": "Documentos", "qtd": 1}, {"nome": "Cadeado para a mala", "categoria": "Acessórios", "qtd": 1}]}, "casa-parente": {"nome": "Casa de parente", "icone": "🏡", "descricao": "Visita à família", "ordem": 8, "sempre": false, "itens": [{"nome": "Roupa confortável para ficar em casa", "categoria": "Roupas", "porPessoa": true, "qtd": 2}, {"nome": "Chinelo ou sandália", "categoria": "Calçados", "porPessoa": true, "qtd": 1}, {"nome": "Toalha de banho (confirmar com o anfitrião)", "categoria": "Higiene", "porPessoa": true, "qtd": 1}, {"nome": "Brinquedos para brincar com os primos", "categoria": "Acessórios", "porPessoa": true, "soCrianca": true, "qtd": 1}, {"nome": "Roupa de cama (confirmar com o anfitrião)", "categoria": "Acessórios", "qtd": 1}, {"nome": "Presente ou lembrança para os anfitriões", "categoria": "Outros", "qtd": 1}, {"nome": "Algo para compartilhar (doce, bebida)", "categoria": "Outros", "qtd": 1}, {"nome": "Jogos para a família", "categoria": "Acessórios", "qtd": 1}]}}, "perfis": {"mulher": {"nome": "Mulher", "icone": "👩", "humano": true, "adulto": true, "ordem": 0, "itens": [{"nome": "Documento com foto (RG ou CNH)", "categoria": "Documentos", "qtd": 1}, {"nome": "Celular e carregador", "categoria": "Eletrônicos", "qtd": 1}, {"nome": "Fone de ouvido", "categoria": "Eletrônicos", "qtd": 1}, {"nome": "Blusa ou camiseta", "categoria": "Roupas", "porDia": 1}, {"nome": "Calcinha", "categoria": "Roupas", "porDia": 1, "extra": 1}, {"nome": "Sutiã", "categoria": "Roupas", "porDia": 0.35}, {"nome": "Meias", "categoria": "Roupas", "porDia": 1}, {"nome": "Calça, saia ou bermuda", "categoria": "Roupas", "porDia": 0.5}, {"nome": "Vestido ou roupa para sair", "categoria": "Roupas", "qtd": 1}, {"nome": "Pijama", "categoria": "Roupas", "qtd": 1}, {"nome": "Tênis ou sapatilha", "categoria": "Calçados", "qtd": 1}, {"nome": "Escova de dente", "categoria": "Higiene", "qtd": 1}, {"nome": "Desodorante", "categoria": "Higiene", "qtd": 1}, {"nome": "Escova de cabelo e elásticos", "categoria": "Higiene", "qtd": 1}, {"nome": "Absorventes", "categoria": "Higiene", "qtd": 1}, {"nome": "Óleo ou hidratante corporal", "categoria": "Higiene", "qtd": 1}, {"nome": "Maquiagem e demaquilante", "categoria": "Higiene", "qtd": 1}, {"nome": "Remédios de uso pessoal", "categoria": "Saúde", "qtd": 1}]}, "homem": {"nome": "Homem", "icone": "👨", "humano": true, "adulto": true, "ordem": 1, "itens": [{"nome": "Documento com foto (RG ou CNH)", "categoria": "Documentos", "qtd": 1}, {"nome": "Celular e carregador", "categoria": "Eletrônicos", "qtd": 1}, {"nome": "Fone de ouvido", "categoria": "Eletrônicos", "qtd": 1}, {"nome": "Camiseta", "categoria": "Roupas", "porDia": 1}, {"nome": "Cueca", "categoria": "Roupas", "porDia": 1, "extra": 1}, {"nome": "Meias", "categoria": "Roupas", "porDia": 1}, {"nome": "Calça ou bermuda", "categoria": "Roupas", "porDia": 0.5}, {"nome": "Camisa para sair", "categoria": "Roupas", "qtd": 1}, {"nome": "Pijama", "categoria": "Roupas", "qtd": 1}, {"nome": "Tênis", "categoria": "Calçados", "qtd": 1}, {"nome": "Escova de dente", "categoria": "Higiene", "qtd": 1}, {"nome": "Desodorante", "categoria": "Higiene", "qtd": 1}, {"nome": "Barbeador ou lâmina", "categoria": "Higiene", "qtd": 1}, {"nome": "Pente", "categoria": "Higiene", "qtd": 1}, {"nome": "Remédios de uso pessoal", "categoria": "Saúde", "qtd": 1}]}, "crianca": {"nome": "Criança", "icone": "🧒", "humano": true, "adulto": false, "ordem": 2, "itens": [{"nome": "Documento (RG ou certidão)", "categoria": "Documentos", "qtd": 1}, {"nome": "Carteira de vacinação", "categoria": "Documentos", "qtd": 1}, {"nome": "Camiseta", "categoria": "Roupas", "porDia": 1}, {"nome": "Roupa íntima", "categoria": "Roupas", "porDia": 1, "extra": 1}, {"nome": "Meias", "categoria": "Roupas", "porDia": 1}, {"nome": "Bermuda ou calça", "categoria": "Roupas", "porDia": 0.5}, {"nome": "Roupa extra (para imprevistos)", "categoria": "Roupas", "qtd": 2}, {"nome": "Pijama", "categoria": "Roupas", "qtd": 2}, {"nome": "Tênis", "categoria": "Calçados", "qtd": 1}, {"nome": "Escova de dente infantil", "categoria": "Higiene", "qtd": 1}, {"nome": "Garrafinha de água", "categoria": "Alimentação", "qtd": 1}, {"nome": "Lanches para o caminho", "categoria": "Alimentação", "qtd": 1}, {"nome": "Brinquedo ou livro favorito", "categoria": "Acessórios", "qtd": 1}, {"nome": "Remédios infantis", "categoria": "Saúde", "qtd": 1}]}, "bebe": {"nome": "Bebê", "icone": "👶", "humano": true, "adulto": false, "ordem": 3, "itens": [{"nome": "Certidão de nascimento", "categoria": "Documentos", "qtd": 1}, {"nome": "Carteira de vacinação", "categoria": "Documentos", "qtd": 1}, {"nome": "Body", "categoria": "Roupas", "porDia": 2}, {"nome": "Calça ou mijão", "categoria": "Roupas", "porDia": 1}, {"nome": "Meias", "categoria": "Roupas", "porDia": 1}, {"nome": "Macacão ou pijama", "categoria": "Roupas", "porDia": 1}, {"nome": "Manta", "categoria": "Acessórios", "qtd": 1}, {"nome": "Fraldas", "categoria": "Higiene", "porDia": 6}, {"nome": "Lenço umedecido", "categoria": "Higiene", "qtd": 2}, {"nome": "Pomada para assaduras", "categoria": "Higiene", "qtd": 1}, {"nome": "Trocador portátil", "categoria": "Higiene", "qtd": 1}, {"nome": "Mamadeira", "categoria": "Alimentação", "qtd": 2}, {"nome": "Fórmula ou papinha (se usar)", "categoria": "Alimentação", "qtd": 1}, {"nome": "Babador", "categoria": "Alimentação", "qtd": 3}, {"nome": "Chupeta", "categoria": "Acessórios", "qtd": 2}, {"nome": "Mordedor ou brinquedo", "categoria": "Acessórios", "qtd": 1}, {"nome": "Carrinho ou sling", "categoria": "Acessórios", "qtd": 1}, {"nome": "Remédios infantis e termômetro", "categoria": "Saúde", "qtd": 1}]}, "cachorro": {"nome": "Cachorro", "icone": "🐶", "humano": false, "adulto": false, "ordem": 4, "itens": [{"nome": "Carteira de vacinação", "categoria": "Documentos", "qtd": 1}, {"nome": "Ração (porções)", "categoria": "Alimentação", "porDia": 2}, {"nome": "Petiscos", "categoria": "Alimentação", "qtd": 1}, {"nome": "Potes de água e comida", "categoria": "Pet", "qtd": 1}, {"nome": "Coleira, guia e plaquinha de identificação", "categoria": "Pet", "qtd": 1}, {"nome": "Saquinhos higiênicos", "categoria": "Pet", "qtd": 1}, {"nome": "Caminha ou manta", "categoria": "Pet", "qtd": 1}, {"nome": "Brinquedo", "categoria": "Pet", "qtd": 1}, {"nome": "Toalha do pet", "categoria": "Pet", "qtd": 1}, {"nome": "Cinto de segurança ou caixa de transporte", "categoria": "Pet", "qtd": 1}, {"nome": "Remédios e antipulgas", "categoria": "Saúde", "qtd": 1}]}, "gato": {"nome": "Gato", "icone": "🐱", "humano": false, "adulto": false, "ordem": 5, "itens": [{"nome": "Carteira de vacinação", "categoria": "Documentos", "qtd": 1}, {"nome": "Ração (porções)", "categoria": "Alimentação", "porDia": 2}, {"nome": "Sachês ou petiscos", "categoria": "Alimentação", "qtd": 1}, {"nome": "Potes de água e comida", "categoria": "Pet", "qtd": 1}, {"nome": "Caixa de transporte", "categoria": "Pet", "qtd": 1}, {"nome": "Caixa de areia portátil", "categoria": "Pet", "qtd": 1}, {"nome": "Areia sanitária", "categoria": "Pet", "qtd": 1}, {"nome": "Pá de areia", "categoria": "Pet", "qtd": 1}, {"nome": "Manta com cheiro de casa", "categoria": "Pet", "qtd": 1}, {"nome": "Brinquedo", "categoria": "Pet", "qtd": 1}, {"nome": "Remédios e antipulgas", "categoria": "Saúde", "qtd": 1}]}}, "climas": {"neve": {"nome": "Neve", "icone": "☃️", "descricao": "Abaixo de 0 °C", "ordem": 0, "itens": [{"nome": "Casaco impermeável", "categoria": "Roupas", "porPessoa": true, "qtd": 1}, {"nome": "Segunda pele", "categoria": "Roupas", "porPessoa": true, "qtd": 2}, {"nome": "Blusa de frio", "categoria": "Roupas", "porPessoa": true, "porDia": 0.5}, {"nome": "Calça térmica ou impermeável", "categoria": "Roupas", "porPessoa": true, "qtd": 2}, {"nome": "Meia térmica", "categoria": "Roupas", "porPessoa": true, "porDia": 0.5}, {"nome": "Gorro", "categoria": "Acessórios", "porPessoa": true, "qtd": 1}, {"nome": "Cachecol", "categoria": "Acessórios", "porPessoa": true, "qtd": 1}, {"nome": "Luvas impermeáveis", "categoria": "Acessórios", "porPessoa": true, "qtd": 1}, {"nome": "Bota impermeável", "categoria": "Calçados", "porPessoa": true, "qtd": 1}, {"nome": "Óculos de sol", "categoria": "Acessórios", "porPessoa": true, "qtd": 1}, {"nome": "Hidratante labial", "categoria": "Higiene", "qtd": 1}, {"nome": "Hidratante corporal", "categoria": "Higiene", "qtd": 1}, {"nome": "Protetor solar", "categoria": "Saúde", "qtd": 1}, {"nome": "Roupinha ou manta extra para o pet", "categoria": "Pet", "pet": true, "qtd": 1}]}, "frio": {"nome": "Frio", "icone": "❄️", "descricao": "Até uns 15 °C", "ordem": 1, "itens": [{"nome": "Casaco pesado", "categoria": "Roupas", "porPessoa": true, "qtd": 1}, {"nome": "Blusa de frio", "categoria": "Roupas", "porPessoa": true, "porDia": 0.5}, {"nome": "Segunda pele", "categoria": "Roupas", "porPessoa": true, "qtd": 2}, {"nome": "Meia grossa", "categoria": "Roupas", "porPessoa": true, "porDia": 0.5}, {"nome": "Gorro", "categoria": "Acessórios", "porPessoa": true, "qtd": 1}, {"nome": "Cachecol", "categoria": "Acessórios", "porPessoa": true, "qtd": 1}, {"nome": "Luvas", "categoria": "Acessórios", "porPessoa": true, "qtd": 1}, {"nome": "Bota", "categoria": "Calçados", "porPessoa": true, "qtd": 1}, {"nome": "Hidratante labial", "categoria": "Higiene", "qtd": 1}, {"nome": "Hidratante corporal", "categoria": "Higiene", "qtd": 1}, {"nome": "Roupinha ou manta extra para o pet", "categoria": "Pet", "pet": true, "qtd": 1}]}, "chuva": {"nome": "Chuva", "icone": "🌧️", "descricao": "Combina com outro clima", "ordem": 2, "itens": [{"nome": "Capa ou jaqueta impermeável", "categoria": "Roupas", "porPessoa": true, "qtd": 1}, {"nome": "Calçado que pode molhar", "categoria": "Calçados", "porPessoa": true, "qtd": 1}, {"nome": "Meias extras", "categoria": "Roupas", "porPessoa": true, "qtd": 2}, {"nome": "Guarda-chuva", "categoria": "Acessórios", "qtd": 2}, {"nome": "Saco plástico para roupa molhada", "categoria": "Acessórios", "qtd": 1}, {"nome": "Toalha extra para o pet", "categoria": "Pet", "pet": true, "qtd": 1}]}, "ameno": {"nome": "Ameno", "icone": "⛅", "descricao": "Entre 15 e 24 °C", "ordem": 3, "itens": [{"nome": "Casaco leve ou jaqueta", "categoria": "Roupas", "porPessoa": true, "qtd": 1}, {"nome": "Blusa de manga longa", "categoria": "Roupas", "porPessoa": true, "qtd": 2}, {"nome": "Guarda-chuva pequeno", "categoria": "Acessórios", "qtd": 1}]}, "quente": {"nome": "Quente", "icone": "☀️", "descricao": "Entre 25 e 32 °C", "ordem": 4, "itens": [{"nome": "Blusa leve para a noite", "categoria": "Roupas", "porPessoa": true, "qtd": 1}, {"nome": "Chapéu ou boné", "categoria": "Acessórios", "porPessoa": true, "qtd": 1}, {"nome": "Óculos de sol", "categoria": "Acessórios", "porPessoa": true, "qtd": 1}, {"nome": "Chinelo ou sandália", "categoria": "Calçados", "porPessoa": true, "qtd": 1}, {"nome": "Garrafa de água", "categoria": "Acessórios", "porPessoa": true, "qtd": 1}, {"nome": "Protetor solar", "categoria": "Saúde", "qtd": 1}, {"nome": "Repelente", "categoria": "Saúde", "qtd": 1}]}, "muito-quente": {"nome": "Muito quente", "icone": "🔥", "descricao": "Acima de 32 °C", "ordem": 5, "itens": [{"nome": "Camiseta extra para trocar no dia", "categoria": "Roupas", "porPessoa": true, "porDia": 0.5}, {"nome": "Blusa leve para a noite ou ar-condicionado", "categoria": "Roupas", "porPessoa": true, "qtd": 1}, {"nome": "Chapéu ou boné", "categoria": "Acessórios", "porPessoa": true, "qtd": 1}, {"nome": "Óculos de sol", "categoria": "Acessórios", "porPessoa": true, "qtd": 1}, {"nome": "Chinelo ou sandália", "categoria": "Calçados", "porPessoa": true, "qtd": 1}, {"nome": "Garrafa de água", "categoria": "Acessórios", "porPessoa": true, "qtd": 1}, {"nome": "Protetor solar", "categoria": "Saúde", "qtd": 1}, {"nome": "Pós-sol", "categoria": "Saúde", "qtd": 1}, {"nome": "Repelente", "categoria": "Saúde", "qtd": 1}, {"nome": "Soro ou sais de reidratação", "categoria": "Saúde", "qtd": 1}, {"nome": "Leque ou ventilador portátil", "categoria": "Acessórios", "qtd": 1}, {"nome": "Pote portátil e água extra para o pet", "categoria": "Pet", "pet": true, "qtd": 1}]}}};
@@ -372,7 +381,7 @@ const nomeCat = c => CAT_NOME[c] || c;
 const CAT_ORDER = Object.fromEntries(CATS.map((c,i)=>[c[0],i]));
 
 const novoForm = () => ({nome:"",destino:"",inicio:"",fim:"",tipos:[],clima:[],quem:{},pessoas:[],mostrarAnon:false,modo:null,passo:0,calMes:(d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"))(new Date())});
-const state = { loading:true, view:"home", tab:"viagens", tripId:null, filtro:"todos",
+const state = { loading:true, view:"inicio", modulo:null, tab:"viagens", tripId:null, filtro:"todos",
   form:novoForm(), confirm:null, agrupar:"pessoa", addPara:"geral",
   mode:"db", readonly:false, slowNote:false,
   auth:{tela:"login", nome:"", email:"", erro:"", carregando:false},
@@ -627,7 +636,7 @@ function adicionarTexto(texto){
 
 // ---------- telas ----------
 function bannerHTML(){
-  if(state.mode==="demo") return STANDALONE ? `<div class="banner">🧪 Versão de demonstração: suas viagens ficam salvas só neste navegador.</div>`
+  if(state.mode==="demo") return STANDALONE ? `<div class="banner">🧪 Versão de demonstração: seus dados ficam salvos só neste navegador.</div>`
     : `<div class="banner">Modo demonstração: as listas ficam só neste navegador. Abra pelo link do artefato no Claude para usar a base de dados compartilhada.</div>`;
   if(state.readonly) return `<div class="banner">Você tem acesso só para visualizar. Peça a quem compartilhou para te dar acesso de colaborador.</div>`;
   if(state.slowNote) return `<div class="banner">Ainda não consegui falar com a base de dados. Os dados podem estar desatualizados.</div>`;
@@ -651,7 +660,7 @@ const ICON_SOL='<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-lin
 const temaAtual = () => document.documentElement.dataset.theme==="dark" ? "dark" : "light";
 const botaoTema = () => `<button class="theme" data-act="tema" aria-label="${temaAtual()==="dark"?"Usar tema claro":"Usar tema escuro"}" title="${temaAtual()==="dark"?"Tema claro":"Tema escuro"}">${temaAtual()==="dark"?ICON_SOL:ICON_LUA}</button>`;
 function homeView(){
-  let h = `<header class="top"><div><p class="eyebrow">${sessao&&sessao.nome?"Minhas viagens":"AllSet · Viagens"}</p><h1>${sessao&&sessao.nome?"Olá, "+esc(sessao.nome.split(" ")[0])+"!":"Minhas viagens"}</h1></div><div class="top-acts">${botaoTema()}<button class="avatar" data-act="conta" aria-label="Minha conta">${esc(iniciais(sessao&&sessao.nome))}</button></div></header>${bannerHTML()}
+  let h = `${cabecalho("Viagens","Malas da família")}${bannerHTML()}
   <nav class="tabs"><button data-act="tab" data-tab="viagens" class="${state.tab==="viagens"?"on":""}">Viagens</button>
   <button data-act="tab" data-tab="historico" class="${state.tab==="historico"?"on":""}">Histórico</button>
   <button data-act="tab" data-tab="casa" class="${state.tab==="casa"?"on":""}">Casa</button></nav>`;
@@ -918,11 +927,11 @@ function render(){
   pendingRender=false;
   const a=document.getElementById("app");
   if(!sessao || !sessao.nome){ a.innerHTML = authView() + modalView(); return; }
-  if(state.loading){ a.innerHTML=`<div class="loading">Carregando suas viagens…</div>`; return; }
+  if(state.loading){ a.innerHTML=`<div class="loading">Carregando…</div>`; return; }
   if(state.view==="viagem" && !trips[state.tripId]) state.view="home";
-  const ae=document.activeElement, fid = ae && ["busca","addInput","npNome"].includes(ae.id) ? ae.id : null;
+  const ae=document.activeElement, fid = ae && ae.id && (["busca","addInput","npNome"].includes(ae.id) || (ae.dataset && ae.dataset.foco!==undefined)) ? ae.id : null;
   const sel = fid ? [ae.selectionStart, ae.selectionEnd] : null;
-  a.innerHTML = (state.view==="nova"?novaView():state.view==="viagem"?viagemView(state.tripId):homeView()) + modalView();
+  a.innerHTML = (state.view==="inicio"?inicioView():state.view==="mod"||state.view==="casa"?viewModulo():state.view==="nova"?novaView():state.view==="viagem"?viagemView(state.tripId):homeView()) + modalView();
   if(fid){ const el=document.getElementById(fid); if(el){ el.focus(); try{ el.setSelectionRange(sel[0],sel[1]); }catch(e){} } }
 }
 const LOGO = `<div class="logo"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="15" width="30" height="24" rx="7"/><path d="M18 15v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3"/><path d="M17 27l5 5 9-10"/></svg></div>`;
@@ -939,7 +948,7 @@ function authView(){
   const google = `<button type="button" class="google" data-act="google" ${A.carregando?"disabled":""}>${A.carregando?'<span class="spin"></span> Conectando…':ICON_G+" Continuar com Google"}</button>
     <div class="ou"><span>ou</span></div>`;
   if(A.tela==="cadastro"){
-    return `${topo}<div class="auth">${LOGO}<p class="eyebrow">AllSet</p><h1>Criar conta</h1><p class="sub">Organize as malas da família sem esquecer nada.</p>${google}
+    return `${topo}<div class="auth">${LOGO}<p class="eyebrow">AllSet</p><h1>Criar conta</h1><p class="sub">Organize a rotina da casa sem esquecer nada.</p>${google}
       <form id="fCad" autocomplete="off" novalidate>
         <label>Nome<input name="nome" value="${esc(A.nome)}" placeholder="Seu nome" maxlength="40"></label>
         <label>E-mail<input name="email" type="email" value="${esc(A.email)}" placeholder="voce@email.com"></label>
@@ -949,8 +958,8 @@ function authView(){
         <button type="submit" class="primary">Criar conta</button></form>
       <p class="troca">Já tem conta? <button data-act="authTela" data-t="login">Entrar</button></p>${aviso}</div>`;
   }
-  return `${topo}<div class="auth">${LOGO}<p class="eyebrow">AllSet · Viagens</p><h1>Sua mala pronta,<br>sem esquecer nada.</h1>
-    <p class="sub">Listas de viagem sugeridas para cada pessoa da casa, pelo clima e pelo destino.</p>${google}
+  return `${topo}<div class="auth">${LOGO}<p class="eyebrow">AllSet</p><h1>Sua casa organizada,<br>sem esquecer nada.</h1>
+    <p class="sub">Viagens, compras, tarefas, manutenção, agenda e festas da família, num lugar só.</p>${google}
     <form id="fLogin" autocomplete="off" novalidate>
       <label>E-mail<input name="email" type="email" value="${esc(A.email)}" placeholder="voce@email.com"></label>
       <label>Senha<input name="senha" type="password" placeholder="Sua senha" autocomplete="current-password"></label>
@@ -961,12 +970,12 @@ function authView(){
 }
 const emailOk = e => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 const nomeDoEmail = e => { const n=(e.split("@")[0]||"").replace(/[._-]+/g," ").replace(/\d+/g,"").trim(); return n ? n.charAt(0).toUpperCase()+n.slice(1) : ""; };
-function entrar(dados){ sessao=dados; salvarSessao(); state.auth={tela:"login",nome:"",email:"",erro:"",carregando:false}; state.view="home"; render(); window.scrollTo(0,0);
+function entrar(dados){ sessao=dados; salvarSessao(); state.auth={tela:"login",nome:"",email:"",erro:"",carregando:false}; state.view="inicio"; render(); window.scrollTo(0,0);
   if(sessao.nome) toast("Olá, "+sessao.nome.split(" ")[0]+"! 👋"); }
 function iniciais(n){ const p=(n||"?").trim().split(/\s+/); return ((p[0]||"")[0]||"?").toUpperCase()+((p[1]||"")[0]||"").toUpperCase(); }
 function renderSeguro(){
   const ae=document.activeElement;
-  if(ae && ae.tagName==="INPUT" && !["busca","addInput","npNome"].includes(ae.id) && document.getElementById("app").contains(ae)){ pendingRender=true; return; }
+  if(ae && (ae.tagName==="INPUT"||ae.tagName==="TEXTAREA") && !["busca","addInput","npNome"].includes(ae.id) && !(ae.dataset && ae.dataset.foco!==undefined) && document.getElementById("app").contains(ae)){ pendingRender=true; return; }
   render();
 }
 setInterval(()=>{ if(pendingRender){ const ae=document.activeElement; if(!(ae&&ae.tagName==="INPUT")) render(); } },1200);
@@ -974,7 +983,7 @@ setInterval(()=>{ if(pendingRender){ const ae=document.activeElement; if(!(ae&&a
 // ---------- eventos ----------
 document.addEventListener("click", e=>{
   const el=e.target.closest("[data-act]"); if(!el) return;
-  if(el.dataset.act==="cancel" && e.target.closest("[data-stop]") && !e.target.closest("button")) return;
+  if(e.target.closest("[data-stop]") && !el.closest("[data-stop]")) return; // clique dentro da caixa não fecha o modal
   const act=el.dataset.act, id=el.dataset.id; const t=trips[state.tripId];
   switch(act){
     case "tema": { const n=temaAtual()==="dark"?"light":"dark"; document.documentElement.dataset.theme=n; try{localStorage.setItem("tema",n);}catch(e){} render(); break; }
@@ -982,7 +991,7 @@ document.addEventListener("click", e=>{
       setTimeout(()=>{ state.auth.carregando=false; entrar({nome:"", email:"", via:"google"}); }, 1200); break;
     case "authTela": state.auth.tela=el.dataset.t; state.auth.erro=""; render(); break;
     case "esqueci": toast(state.auth.email&&emailOk(state.auth.email) ? "Enviamos um link de recuperação para "+state.auth.email+" (demonstração)" : "Digite seu e-mail acima para recuperar a senha"); break;
-    case "conta": state.confirm={titulo:sessao.nome, msg:(sessao.email||(sessao.via==="google"?"Conectado com Google":""))+" · Modo demonstração", ok:"Sair", fn:()=>{ sessao=null; salvarSessao(); state.view="home"; }}; render(); break;
+    case "conta": state.confirm={titulo:sessao.nome, msg:(sessao.email||(sessao.via==="google"?"Conectado com Google":""))+" · Modo demonstração", ok:"Sair", fn:()=>{ sessao=null; salvarSessao(); state.view="inicio"; }}; render(); break;
     case "tab": state.tab=el.dataset.tab; render(); break;
     case "nova": state.view="nova"; state.form=novoForm(); render(); window.scrollTo(0,0); break;
     case "home": state.view="home"; render(); window.scrollTo(0,0); break;
@@ -1027,9 +1036,13 @@ document.addEventListener("click", e=>{
     case "okconfirm": { const mi=document.getElementById("modalInput"); const val=mi?mi.value:undefined; const fn=state.confirm&&state.confirm.fn; state.confirm=null; fn&&fn(val); render(); break; }
     case "cancel": state.confirm=null; render(); break;
     case "mic": micClick(); break;
+    case "inicio": state.view="inicio"; render(); window.scrollTo(0,0); break;
+    case "abrirModulo": abrirModulo(id); break;
+    default: if(act.includes(":")) acaoModulo(act, el, e);
   }
 });
 document.addEventListener("input", e=>{
+  if(eventoModulo("input",e)) return;
   if(e.target.id==="busca"){ state.busca=e.target.value; render(); return; }
   if(e.target.id==="addInput"){ state.addTxt=e.target.value; return; }
   if(e.target.id==="npNome"){ state.novaPessoa.nome=e.target.value; return; }
@@ -1038,11 +1051,12 @@ document.addEventListener("input", e=>{
   state.form[e.target.name]=e.target.value;
   atualizarBotaoPasso();
 });
-document.addEventListener("change", e=>{ if(e.target.id==="addPara") state.addPara=e.target.value; });
+document.addEventListener("change", e=>{ if(eventoModulo("change",e)) return; if(e.target.id==="addPara") state.addPara=e.target.value; });
 document.addEventListener("keydown", e=>{ if(e.key==="Enter" && e.target.id==="npNome"){ e.preventDefault(); const b=document.querySelector('[data-act="addPessoa"],[data-act="addPessoaW"]'); b&&b.click(); } });
 document.addEventListener("keydown", e=>{ if(e.key==="Enter" && e.target.id==="modalInput"){ e.preventDefault(); const b=document.querySelector('[data-act="okconfirm"]'); b&&b.click(); } });
 document.addEventListener("submit", e=>{
   e.preventDefault();
+  if(eventoModulo("submit",e)) return;
   const A=state.auth, fd = n => (e.target.elements[n]||{}).value || "";
   if(e.target.id==="fLogin"){
     const email=fd("email").trim(), senha=fd("senha");
@@ -1113,6 +1127,7 @@ function modoDemo(){
   try{ if(STANDALONE && localStorage.getItem("casa-demo")===null){
     casa=[{id:"pa",nome:"Anne",perfil:"mulher"},{id:"pm",nome:"Marcus",perfil:"homem"},{id:"pd",nome:"Davi",perfil:"crianca"},{id:"pt",nome:"Thor",perfil:"cachorro"}];
     localStorage.setItem("casa-demo",JSON.stringify(casa)); } }catch(e){}
+  iniciarColecoesDemo();
   state.mode="demo"; modelos=clone(SEED_DEMO.modelos); perfis=clone(SEED_DEMO.perfis); climas=clone(SEED_DEMO.climas); trips=lerLocal(); state.loading=false; render();
 }
 (async function init(){
@@ -1121,7 +1136,7 @@ function modoDemo(){
   const [d,u,dc] = await Promise.all([use("db"),use("user"),VOZ?use("dictation"):Promise.resolve(null)]);
   user=u; dict=dc; ligarVoz();
   if(!d){ modoDemo(); return; }
-  db=d;
+  db=d; iniciarColecoesDB();
   try{ if(user && user.can){ const w=await user.can("data.write"); if(w===false) state.readonly=true; } }catch(e){}
   let got={m:false,v:false,p:false,c:false}, fresh={m:false,v:false,p:false,c:false};
   const todos = o => o.m&&o.v&&o.p&&o.c;
