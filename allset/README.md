@@ -14,6 +14,7 @@ Organizador doméstico da família, feito no curso **AI Builder**. A V2 junta tu
 
 - Funciona no navegador do celular ou do computador, sem instalar nada e sem usar IA (nenhum token gasto).
 - **Com banco de dados (Supabase)**: com [`config.js`](config.js) preenchido, o app pede login de verdade (e-mail e senha) e guarda tudo na nuvem. Cada conta tem a sua casa, e as regras do banco impedem que uma família veja os dados de outra. O app busca o que mudou a cada 20 segundos e quando você volta para ele.
+- **Família**: na tela **Casa**, quem criou a casa toca em "Convidar alguém da família" e manda o código (ex.: `K7P-2QX`) pelo WhatsApp. A pessoa cria a conta e digita o código (no cadastro ou em "Tenho um código de convite"). O código vale 7 dias e para uma pessoa. Quem criou a casa também pode remover alguém, e cada membro pode sair.
 - **Versão de demonstração**: na tela de login, "Só quero testar" abre o app sem conta. Os dados ficam só no navegador, e na primeira visita aparecem exemplos.
 - Publicado como artefato no Claude, usa a base compartilhada: a família toda vê e marca a mesma lista.
 - Na demonstração, a tela de login aceita qualquer e-mail e uma senha de 6 caracteres, e nenhuma senha é salva.

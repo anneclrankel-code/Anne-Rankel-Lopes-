@@ -64,13 +64,45 @@ export function mensagemErro(e) {
 }
 
 /* ---------------- casa (família) ---------------- */
-/** Abre a casa de quem entrou; na primeira vez, cria uma. */
-export async function abrirCasa(nomeUsuario) {
-  const casas = ok(await sb.from('casas').select('id').order('criada_em', { ascending: true }).limit(1));
-  if (casas && casas.length) return casas[0].id;
-  const nova = ok(await sb.from('casas').insert({ nome: 'Casa de ' + (nomeUsuario || 'família') }).select('id').single());
-  return nova.id;
+const CONVITE_PENDENTE = 'allset-convite';
+const limparCodigo = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+/** Guarda um código de convite para usar assim que a pessoa entrar (ex.: digitado ao criar a conta). */
+export function guardarConvite(codigo) {
+  try { codigo ? localStorage.setItem(CONVITE_PENDENTE, limparCodigo(codigo)) : localStorage.removeItem(CONVITE_PENDENTE); } catch (e) {}
 }
+/**
+ * Abre a casa de quem entrou: a última em que a pessoa entrou (a própria ou a de quem a convidou).
+ * Na primeira vez, cria uma. Se havia um convite guardado, usa antes.
+ * Devolve { casaId, avisoConvite } — avisoConvite explica se o convite não deu certo.
+ */
+export async function abrirCasa(nomeUsuario) {
+  let avisoConvite = '';
+  let pendente = null;
+  try { pendente = localStorage.getItem(CONVITE_PENDENTE); } catch (e) {}
+  if (pendente) {
+    try { await entrarComConvite(pendente); avisoConvite = 'ok'; }
+    catch (e) { avisoConvite = e.message; }
+    guardarConvite(null);
+  }
+  const { data } = await sb.auth.getSession();
+  const eu = data && data.session && data.session.user && data.session.user.id;
+  const minhas = ok(await sb.from('membros_casa').select('casa_id').eq('user_id', eu).order('entrou_em', { ascending: false }).limit(1));
+  if (minhas && minhas.length) return { casaId: minhas[0].casa_id, avisoConvite };
+  const nova = ok(await sb.from('casas').insert({ nome: 'Casa de ' + (nomeUsuario || 'família') }).select('id').single());
+  return { casaId: nova.id, avisoConvite };
+}
+/** Só o dono: gera um código de convite (vale 7 dias, para uma pessoa). */
+export async function criarConvite(casaId) { return ok(await sb.rpc('criar_convite', { p_casa: casaId })); }
+/** Entra na casa de quem convidou. */
+export async function entrarComConvite(codigo) { return ok(await sb.rpc('entrar_com_convite', { p_codigo: limparCodigo(codigo) })); }
+/** Quem está na casa: [{ user_id, nome, email, papel }] e qual é você. */
+export async function membros(casaId) {
+  const lista = ok(await sb.rpc('membros_da_casa', { p_casa: casaId })) || [];
+  const { data } = await sb.auth.getSession();
+  const eu = data && data.session && data.session.user && data.session.user.id;
+  return lista.map(m => Object.assign({}, m, { eu: m.user_id === eu }));
+}
+export async function removerMembro(casaId, userId) { ok(await sb.rpc('remover_membro', { p_casa: casaId, p_user: userId })); }
 
 /* ---------------- dados ---------------- */
 /**

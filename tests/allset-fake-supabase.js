@@ -2,7 +2,7 @@
 const L = k => JSON.parse(localStorage.getItem(k) || 'null');
 const S = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 const uid = () => crypto.randomUUID();
-function db() { return L('fake-db') || { casas: [], membros: [], documentos: [] }; }
+function db() { const d = L('fake-db') || {}; d.casas = d.casas || []; d.membros = d.membros || []; d.documentos = d.documentos || []; d.convites = d.convites || []; return d; }
 function sess() { return L('fake-session'); }
 window.__fakeLog = [];
 function q(table) {
@@ -30,13 +30,19 @@ function run(st) {
   if (st.table === 'casas') {
     if (st.op === 'insert') {
       const c = { id: uid(), nome: st.payload.nome, criada_por: me, criada_em: new Date().toISOString() };
-      d.casas.push(c); d.membros.push({ casa_id: c.id, user_id: me, papel: 'dono' }); S('fake-db', d);
+      d.casas.push(c); d.membros.push({ casa_id: c.id, user_id: me, papel: 'dono', entrou_em: new Date().toISOString() }); S('fake-db', d);
       return { data: st.single ? { id: c.id } : [{ id: c.id }], error: null };
     }
     let rows = d.casas.filter(c => minhas.has(c.id));
     rows.sort((a, b) => a.criada_em < b.criada_em ? -1 : 1);
     if (st.limit) rows = rows.slice(0, st.limit);
     return { data: rows.map(r => ({ id: r.id })), error: null };
+  }
+  if (st.table === 'membros_casa') {
+    let rows = d.membros.filter(m => minhas.has(m.casa_id)).filter(r => st.filters.every(f => f(r)));
+    rows = rows.slice().sort((a, b) => { for (const [c, o] of st.order) { if (a[c] < b[c]) return -o; if (a[c] > b[c]) return o; } return 0; });
+    if (st.limit) rows = rows.slice(0, st.limit);
+    return { data: rows.map(r => ({ casa_id: r.casa_id })), error: null };
   }
   if (st.table === 'documentos') {
     if (st.op === 'upsert') {
@@ -75,5 +81,40 @@ export function createClient(url, key, opts) {
     async updateUser() { return { data: {}, error: null }; },
     onAuthStateChange() { return { data: { subscription: { unsubscribe() {} } } }; },
   };
-  return { auth, from: q };
+  const erro = m => ({ data: null, error: { message: m } });
+  async function rpc(nome, a) {
+    window.__fakeLog.push('rpc ' + nome);
+    const s = sess(); if (!s) return erro('JWT missing');
+    const me = s.user.id, d = db(), now = new Date().toISOString();
+    const dono = c => d.membros.some(m => m.casa_id === c && m.user_id === me && m.papel === 'dono');
+    const membro = c => d.membros.some(m => m.casa_id === c && m.user_id === me);
+    if (nome === 'criar_convite') {
+      if (!dono(a.p_casa)) return erro('Só quem criou a casa pode convidar.');
+      const cod = Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
+      d.convites.push({ codigo: cod, casa_id: a.p_casa, usado: false }); S('fake-db', d); return { data: cod, error: null };
+    }
+    if (nome === 'entrar_com_convite') {
+      const cv = d.convites.find(c => c.codigo === a.p_codigo && !c.usado);
+      if (!cv) return erro('Código inválido ou vencido. Peça um novo convite.');
+      const m = d.membros.find(x => x.casa_id === cv.casa_id && x.user_id === me);
+      if (m) m.entrou_em = now; else d.membros.push({ casa_id: cv.casa_id, user_id: me, papel: 'membro', entrou_em: now });
+      cv.usado = true;
+      const vazias = d.casas.filter(k => k.criada_por === me && k.id !== cv.casa_id && !d.documentos.some(x => x.casa_id === k.id) && !d.membros.some(x => x.casa_id === k.id && x.user_id !== me)).map(k => k.id);
+      d.casas = d.casas.filter(k => !vazias.includes(k.id)); d.membros = d.membros.filter(x => !vazias.includes(x.casa_id));
+      S('fake-db', d); return { data: cv.casa_id, error: null };
+    }
+    if (nome === 'membros_da_casa') {
+      if (!membro(a.p_casa)) return erro('Sem acesso a esta casa.');
+      const us = L('fake-users') || [];
+      return { data: d.membros.filter(m => m.casa_id === a.p_casa).map(m => { const u = us.find(x => x.id === m.user_id) || {}; return { user_id: m.user_id, nome: (u.meta || {}).nome || '', email: u.email, papel: m.papel }; }), error: null };
+    }
+    if (nome === 'remover_membro') {
+      const alvo = d.membros.find(m => m.casa_id === a.p_casa && m.user_id === a.p_user);
+      if (alvo && alvo.papel === 'dono') return erro('Quem criou a casa não pode ser removido.');
+      if (a.p_user !== me && !dono(a.p_casa)) return erro('Só quem criou a casa pode remover alguém.');
+      d.membros = d.membros.filter(m => m !== alvo); S('fake-db', d); return { data: null, error: null };
+    }
+    return erro('função desconhecida ' + nome);
+  }
+  return { auth, from: q, rpc };
 }

@@ -669,8 +669,27 @@ function homeView(){
   if(!state.readonly && state.tab==="viagens") h += `<button class="fab" data-act="nova">＋ Nova viagem</button>`;
   return h;
 }
+function familiaView(){
+  if(!NUVEM || !db || !db.casaId) return "";
+  const F=state.familia||{};
+  if(!F.lista) return `<div class="sec-t">Família no app</div><div class="card bloco"><p class="note" style="margin:0">${F.erro?esc(F.erro):"Carregando…"}</p></div>`;
+  const souDono = F.lista.some(m=>m.eu && m.papel==="dono");
+  let h = `<div class="sec-t">Família no app</div><div class="card list">`+F.lista.map(m=>{
+    const nome = m.nome || (m.email||"").split("@")[0];
+    const pode = (souDono && !m.eu) || (m.eu && m.papel!=="dono");
+    return `<div class="it pessoa-it"><span class="e">${m.papel==="dono"?"🔑":"👤"}</span><span class="nm"><b>${esc(nome)}${m.eu?" (você)":""}</b><small class="dono">${esc(m.email||"")} · ${m.papel==="dono"?"criou a casa":"membro"}</small></span>
+      ${pode?`<button class="del" data-act="removerMembro" data-id="${esc(m.user_id)}" aria-label="${m.eu?"Sair desta casa":"Remover "+esc(nome)}">×</button>`:""}</div>`; }).join("")+`</div>`;
+  h += `<p class="note" style="margin:10px 4px 0">Todos aqui veem e editam as mesmas listas.</p><div class="acts-fam">`
+    + (souDono?`<button type="button" class="btn2" data-act="convidar">＋ Convidar alguém da família</button>`:"")
+    + `<button type="button" class="btn2" data-act="usarConvite">Tenho um código de convite</button></div>`;
+  return h;
+}
+function carregarFamilia(){
+  if(!NUVEM || !db || !db.casaId) return;
+  NUVEM.membros(db.casaId).then(l=>{ state.familia={lista:l}; renderSeguro(); }, e=>{ state.familia={erro:"Não consegui carregar a família: "+e.message}; renderSeguro(); });
+}
 function casaView(){
-  let h = `<p class="note" style="margin:0 4px 14px">Pessoas e pets da casa. Eles aparecem no “Quem vai?” das novas viagens, e o histórico de cada um fica salvo.</p>`;
+  let h = familiaView() + (NUVEM?`<div class="sec-t">Pessoas e pets</div>`:"") + `<p class="note" style="margin:0 4px 14px">Pessoas e pets da casa. Eles aparecem no “Quem vai?” das novas viagens, e o histórico de cada um fica salvo.</p>`;
   h += casa.length ? `<div class="card list">`+casa.map(p=>{ const pf=perfis[p.perfil]||{};
       return `<div class="it pessoa-it"><span class="e">${esc(pf.icone||"🙂")}</span><span class="nm"><b>${esc(p.nome)}</b><small class="dono">${esc(pf.nome||"")}</small></span>
         ${state.readonly?"":`<button class="ren" data-act="renomearPessoa" data-id="${p.id}" aria-label="Renomear ${esc(p.nome)}">✎</button><button class="del" data-act="removerPessoa" data-id="${p.id}" aria-label="Remover ${esc(p.nome)}">×</button>`}</div>`; }).join("")+`</div>`
@@ -922,7 +941,7 @@ function modalView(){
   const c=state.confirm; if(!c) return "";
   return `<div class="modal" data-act="cancel"><div class="box" data-stop="1"><h2>${esc(c.titulo)}</h2>${c.msg?`<p>${esc(c.msg)}</p>`:""}
     ${c.input!==undefined?`<input id="modalInput" class="minput" value="${esc(c.input)}" ${c.senha?'type="password" autocomplete="new-password" placeholder="Nova senha (mín. 6)" maxlength="72"':'maxlength="40"'}>`:""}
-    <div class="acts"><button data-act="cancel">Cancelar</button><button class="ok ${c.input!==undefined?"neutral":""}" data-act="okconfirm">${esc(c.ok)}</button></div></div></div>`;
+    <div class="acts"><button data-act="cancel">${esc(c.cancelar||"Cancelar")}</button><button class="ok ${c.input!==undefined||c.neutro?"neutral":""}" data-act="okconfirm">${esc(c.ok)}</button></div></div></div>`;
 }
 function render(){
   pendingRender=false;
@@ -957,6 +976,7 @@ function authView(){
         <label>Nome<input name="nome" value="${esc(A.nome)}" placeholder="Seu nome" maxlength="40"></label>
         <label>E-mail<input name="email" type="email" value="${esc(A.email)}" placeholder="voce@email.com"></label>
         <label>Senha<input name="senha" type="password" placeholder="Mínimo de 6 caracteres" autocomplete="new-password"></label>
+        ${NUVEM?`<label>Código de convite <small>(opcional)</small><input name="convite" placeholder="Se alguém da família te convidou" maxlength="12" autocapitalize="characters"></label>`:""}
         <label class="check"><input type="checkbox" name="termos"> <span>Li e aceito os termos de uso e a política de privacidade</span></label>
         ${A.erro?`<p class="erro">${esc(A.erro)}</p>`:""}${info}
         <button type="submit" class="primary" ${A.carregando?"disabled":""}>${A.carregando?'<span class="spin"></span> Criando…':"Criar conta"}</button></form>
@@ -994,6 +1014,17 @@ document.addEventListener("click", e=>{
     case "google": if(state.auth.carregando) break; state.auth.carregando=true; state.auth.erro=""; render();
       setTimeout(()=>{ state.auth.carregando=false; entrar({nome:"", email:"", via:"google"}); }, 1200); break;
     case "authTela": state.auth.tela=el.dataset.t; state.auth.erro=""; state.auth.info=""; render(); break;
+    case "convidar": NUVEM.criarConvite(db.casaId).then(cod=>{
+        const fmt=cod.slice(0,3)+"-"+cod.slice(3), link=location.href.split("#")[0];
+        const msg="Oi! Te convidei para a nossa casa no AllSet, o app que organiza viagens, compras e tarefas da família. Crie sua conta em "+link+" e use o código de convite "+fmt+" (vale por 7 dias).";
+        state.confirm={titulo:"Código de convite: "+fmt, msg:"Mande para a pessoa. Ela cria a conta no AllSet e digita este código. Vale por 7 dias e para uma pessoa só.", ok:"Enviar pelo WhatsApp", neutro:true, cancelar:"Fechar",
+          fn:()=>{ try{ navigator.clipboard&&navigator.clipboard.writeText(msg); }catch(e){} window.open("https://wa.me/?text="+encodeURIComponent(msg),"_blank"); }};
+        render(); }, e=>toast(e.message)); break;
+    case "usarConvite": state.confirm={titulo:"Entrar com código de convite", msg:"Você vai passar a ver as listas da família que te convidou.", ok:"Entrar", input:"",
+        fn:v=>{ if(!(v||"").trim()) return; NUVEM.entrarComConvite(v).then(()=>{ toast("Pronto! Abrindo a casa da sua família…"); setTimeout(()=>location.reload(),900); }, e=>toast(e.message)); }}; render(); break;
+    case "removerMembro": { const m=((state.familia||{}).lista||[]).find(x=>x.user_id===id); if(!m) break;
+      state.confirm={titulo:m.eu?"Sair desta casa?":"Remover "+(m.nome||m.email)+"?", msg:m.eu?"Você deixa de ver as listas desta família.":"A pessoa deixa de ver as listas da casa. Dá para convidar de novo depois.", ok:m.eu?"Sair":"Remover",
+        fn:()=>NUVEM.removerMembro(db.casaId,id).then(()=>{ if(m.eu) location.reload(); else { toast("Removido."); carregarFamilia(); } }, e=>toast(e.message))}; render(); break; }
     case "testarDemo": NUVEM=null; try{ sessao=JSON.parse(localStorage.getItem("sessao-demo")||"null"); }catch(e){ sessao=null; }
       state.auth={tela:"login",nome:"",email:"",erro:"",carregando:false}; modoDemo(); break;
     case "esqueci": if(NUVEM){ const em=(state.auth.email||"").trim();
@@ -1003,7 +1034,7 @@ document.addEventListener("click", e=>{
     case "conta": if(NUVEM){ state.confirm={titulo:sessao.nome, msg:sessao.email+" · Dados salvos na nuvem", ok:"Sair",
         fn:()=>{ if(db&&db.parar) db.parar(); NUVEM.sair().then(()=>location.reload()); }}; render(); break; }
       state.confirm={titulo:sessao.nome, msg:(sessao.email||(sessao.via==="google"?"Conectado com Google":""))+" · Modo demonstração", ok:"Sair", fn:()=>{ sessao=null; salvarSessao(); state.view="inicio"; }}; render(); break;
-    case "tab": state.tab=el.dataset.tab; render(); break;
+    case "tab": state.tab=el.dataset.tab; if(state.tab==="casa") carregarFamilia(); render(); break;
     case "nova": state.view="nova"; state.form=novoForm(); render(); window.scrollTo(0,0); break;
     case "home": state.view="home"; render(); window.scrollTo(0,0); break;
     case "abrir": state.view="viagem"; state.tripId=id; state.filtro="todos"; state.busca=""; state.filtroPessoa="todas"; state.addPara="geral"; render(); window.scrollTo(0,0); break;
@@ -1085,7 +1116,7 @@ document.addEventListener("submit", e=>{
     else if(!emailOk(email)) A.erro="Digite um e-mail válido.";
     else if(senha.length<6) A.erro="A senha precisa ter pelo menos 6 caracteres.";
     else if(!termos) A.erro="Para continuar, aceite os termos de uso.";
-    else if(NUVEM){ if(A.carregando) return; A.erro=""; A.info=""; A.carregando=true; render();
+    else if(NUVEM){ if(A.carregando) return; A.erro=""; A.info=""; A.carregando=true; NUVEM.guardarConvite(fd("convite").trim()); render();
       NUVEM.criarConta(nome,email,senha).then(r=>{ A.carregando=false;
         if(r.usuario){ abrirNuvem(Object.assign(r.usuario,{nome:r.usuario.nome||nome})); return; }
         A.tela="login"; A.email=email; A.info="Conta criada! Enviamos um e-mail de confirmação para "+email+". Clique no link e depois entre aqui."; render();
@@ -1208,11 +1239,13 @@ async function abrirNuvem(u){
   sessao={nome:u.nome||nomeDoEmail(u.email)||"Você", email:u.email, via:"nuvem"};
   state.auth={tela:"login",nome:"",email:"",erro:"",carregando:false}; state.view="inicio"; state.loading=true; render();
   try{
-    const casaId=await NUVEM.abrirCasa(sessao.nome);
+    const r=await NUVEM.abrirCasa(sessao.nome), casaId=r.casaId;
     const d=NUVEM.criarDB(casaId,{modelos:SEED_DEMO.modelos, perfis:SEED_DEMO.perfis, climas:SEED_DEMO.climas});
     await d.pronto();
     state.mode="db"; usarBase(d);
-    toast("Olá, "+sessao.nome.split(" ")[0]+"! 👋");
+    if(r.avisoConvite==="ok") toast("Pronto! Você entrou na casa da sua família. 🏠");
+    else if(r.avisoConvite) toast("O convite não funcionou: "+r.avisoConvite);
+    else toast("Olá, "+sessao.nome.split(" ")[0]+"! 👋");
   }catch(e){
     console.error(e); sessao=null; state.loading=false;
     state.auth.erro="Entrei, mas não consegui abrir os dados da sua casa. Confira se o script do banco foi rodado e se o schema allset está liberado em Data API. ("+(e&&e.message||e)+")";
