@@ -132,3 +132,4 @@ label input:disabled{opacity:.55}
   .resumo-conv .nums b{font-size:20px}
   .acoes-conv{grid-template-columns:1fr}
 }
+.acts-fam{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}

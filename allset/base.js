@@ -172,7 +172,7 @@ function acaoModulo(act, el, e) {
 }
 function abrirModulo(id) {
   if (id === "viagens") { state.view = "home"; state.tab = "viagens"; }
-  else if (id === "casa") { state.view = "casa"; }
+  else if (id === "casa") { state.view = "casa"; if (typeof carregarFamilia === "function") carregarFamilia(); }
   else { state.view = "mod"; state.modulo = id; const m = MOD[id]; m && m.abrir && m.abrir(); }
   render(); window.scrollTo(0, 0);
 }

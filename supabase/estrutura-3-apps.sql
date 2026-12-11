@@ -428,6 +428,130 @@ insert into allset.tipos_viagem (id, nome, icone, descricao, ordem, sempre, iten
 on conflict (id) do nothing;
 
 
+-- ---------- Dados de todos os módulos do app (viagens, compras, tarefas, festas…) ----------
+-- Cada registro é um "documento" do app, guardado como JSON dentro da casa.
+create table if not exists allset.documentos (
+  casa_id        uuid not null references allset.casas (id) on delete cascade,
+  colecao        text not null check (colecao ~ '^[a-z][A-Za-z0-9_-]{0,39}$'),
+  doc_id         text not null check (length(doc_id) between 1 and 120),
+  dados          jsonb not null default '{}'::jsonb check (pg_column_size(dados) < 1000000),
+  atualizado_em  timestamptz not null default now(),
+  atualizado_por uuid default auth.uid(),
+  primary key (casa_id, colecao, doc_id)
+);
+create index if not exists documentos_atualizacao_idx on allset.documentos (casa_id, atualizado_em);
+
+create or replace function allset.marcar_documento()
+returns trigger language plpgsql set search_path = ''
+as $$
+begin
+  new.atualizado_em  := now();
+  new.atualizado_por := auth.uid();
+  return new;
+end;
+$$;
+drop trigger if exists documento_atualizado on allset.documentos;
+create trigger documento_atualizado before insert or update on allset.documentos
+  for each row execute function allset.marcar_documento();
+
+alter table allset.documentos enable row level security;
+drop policy if exists "membros da casa" on allset.documentos;
+create policy "membros da casa" on allset.documentos for all to authenticated
+  using (allset.eh_membro(casa_id)) with check (allset.eh_membro(casa_id));
+
+-- ---------- Família: convites com código ----------
+-- O dono da casa gera um código; quem entra com ele passa a ver e editar os mesmos dados.
+alter table allset.membros_casa add column if not exists entrou_em timestamptz not null default now();
+
+create table if not exists allset.convites (
+  codigo     text primary key,
+  casa_id    uuid not null references allset.casas (id) on delete cascade,
+  criado_por uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  criado_em  timestamptz not null default now(),
+  expira_em  timestamptz not null default now() + interval '7 days',
+  usado_por  uuid references auth.users (id) on delete set null,
+  usado_em   timestamptz
+);
+alter table allset.convites enable row level security;
+drop policy if exists "dono vê os convites" on allset.convites;
+create policy "dono vê os convites" on allset.convites for select to authenticated using (allset.eh_dono(casa_id));
+-- (convites só são criados e usados pelas funções abaixo)
+
+create or replace function allset.criar_convite(p_casa uuid)
+returns text language plpgsql security definer set search_path = ''
+as $$
+declare v_codigo text;
+begin
+  if not allset.eh_dono(p_casa) then
+    raise exception 'Só quem criou a casa pode convidar.' using errcode = '42501';
+  end if;
+  delete from allset.convites where casa_id = p_casa and (usado_em is not null or expira_em < now());
+  loop
+    select string_agg(substr('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 1 + floor(random() * 32)::int, 1), '')
+      into v_codigo from generate_series(1, 6);
+    insert into allset.convites (codigo, casa_id) values (v_codigo, p_casa) on conflict do nothing;
+    exit when found;
+  end loop;
+  return v_codigo;
+end;
+$$;
+
+create or replace function allset.entrar_com_convite(p_codigo text)
+returns uuid language plpgsql security definer set search_path = ''
+as $$
+declare v_uid uuid := auth.uid(); v_conv allset.convites; v_cod text;
+begin
+  if v_uid is null then raise exception 'Faça login para usar o convite.' using errcode = '42501'; end if;
+  v_cod := upper(regexp_replace(coalesce(p_codigo, ''), '[^A-Za-z0-9]', '', 'g'));
+  select * into v_conv from allset.convites where codigo = v_cod for update;
+  if not found or v_conv.usado_em is not null or v_conv.expira_em < now() then
+    raise exception 'Código inválido ou vencido. Peça um novo convite.' using errcode = 'P0001';
+  end if;
+  insert into allset.membros_casa (casa_id, user_id, papel) values (v_conv.casa_id, v_uid, 'membro')
+    on conflict (casa_id, user_id) do update set entrou_em = now();
+  update allset.convites set usado_por = v_uid, usado_em = now() where codigo = v_cod;
+  -- a casa vazia que a pessoa criou sozinha ao entrar pela primeira vez não serve mais
+  delete from allset.casas k
+   where k.criada_por = v_uid and k.id <> v_conv.casa_id
+     and not exists (select 1 from allset.documentos d where d.casa_id = k.id)
+     and not exists (select 1 from allset.membros_casa m where m.casa_id = k.id and m.user_id <> v_uid);
+  return v_conv.casa_id;
+end;
+$$;
+
+create or replace function allset.membros_da_casa(p_casa uuid)
+returns table (user_id uuid, nome text, email text, papel text, entrou_em timestamptz)
+language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  if not allset.eh_membro(p_casa) then raise exception 'Sem acesso a esta casa.' using errcode = '42501'; end if;
+  return query
+    select m.user_id, coalesce(u.raw_user_meta_data ->> 'nome', '')::text, u.email::text, m.papel, m.entrou_em
+      from allset.membros_casa m join auth.users u on u.id = m.user_id
+     where m.casa_id = p_casa
+     order by (m.papel = 'dono') desc, m.entrou_em;
+end;
+$$;
+
+create or replace function allset.remover_membro(p_casa uuid, p_user uuid)
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  if exists (select 1 from allset.membros_casa where casa_id = p_casa and user_id = p_user and papel = 'dono') then
+    raise exception 'Quem criou a casa não pode ser removido.' using errcode = '42501';
+  end if;
+  if p_user <> auth.uid() and not allset.eh_dono(p_casa) then
+    raise exception 'Só quem criou a casa pode remover alguém.' using errcode = '42501';
+  end if;
+  delete from allset.membros_casa where casa_id = p_casa and user_id = p_user;
+end;
+$$;
+
+revoke all on function allset.criar_convite(uuid), allset.entrar_com_convite(text),
+  allset.membros_da_casa(uuid), allset.remover_membro(uuid, uuid) from public;
+grant execute on function allset.criar_convite(uuid), allset.entrar_com_convite(text),
+  allset.membros_da_casa(uuid), allset.remover_membro(uuid, uuid) to authenticated;
+
 -- =====================================================================
 -- 4. PERMISSÕES DA API (necessárias para schemas próprios)
 --    Visitantes sem login (anon) só alcançam o schema; as tabelas não.
