@@ -13,13 +13,22 @@ Organizador doméstico da família, feito no curso **AI Builder**. A V2 junta tu
 | 🎉 **Compras de festa** | Perguntas (tipo de festa, quantas pessoas, tamanho do espaço, o que vai ter) e uma lista sugerida, com decoração. Usa os confirmados da lista de convidados e o que você acrescentou nas outras festas. |
 
 - Funciona no navegador do celular ou do computador, sem instalar nada e sem usar IA (nenhum token gasto).
-- **Versão de demonstração**: os dados ficam salvos só no navegador de quem usa. Na primeira visita aparecem exemplos, que podem ser apagados.
+- **Com banco de dados (Supabase)**: com [`config.js`](config.js) preenchido, o app pede login de verdade (e-mail e senha) e guarda tudo na nuvem. Cada conta tem a sua casa, e as regras do banco impedem que uma família veja os dados de outra. O app busca o que mudou a cada 20 segundos e quando você volta para ele.
+- **Versão de demonstração**: na tela de login, "Só quero testar" abre o app sem conta. Os dados ficam só no navegador, e na primeira visita aparecem exemplos.
 - Publicado como artefato no Claude, usa a base compartilhada: a família toda vê e marca a mesma lista.
-- A tela de login é apenas demonstrativa: aceita qualquer e-mail e uma senha de 6 caracteres, e nenhuma senha é salva.
+- Na demonstração, a tela de login aceita qualquer e-mail e uma senha de 6 caracteres, e nenhuma senha é salva.
+
+## Ligar ao Supabase
+
+1. No Supabase, rode [`../supabase/estrutura-3-apps.sql`](../supabase/estrutura-3-apps.sql) no **SQL Editor** (pode rodar de novo: não duplica nada).
+2. Em **Project Settings → Data API → Exposed schemas**, adicione `allset`.
+3. Em **Authentication → URL Configuration**, coloque em **Site URL** o endereço do app: `https://anneclrankel-code.github.io/Anne-Rankel-Lopes-/allset/`. É para lá que vão os links de confirmação de e-mail e de "esqueci minha senha".
+4. Preencha [`config.js`](config.js) com a **Project URL** e a **Publishable key** (ou anon). Nunca coloque a chave secreta.
 
 ## Arquivos
 
 - [`index.html`](index.html): app, login, tema claro/escuro, cadastro da casa e o módulo Viagens.
+- [`nuvem.js`](nuvem.js) e [`config.js`](config.js): login e dados no Supabase (tabela `allset.documentos`, separada por casa).
 - [`logica.js`](logica.js): regras sem tela (seções do mercado, orçamento, recorrência, agenda, idades e buffet, quantidades da festa). Testadas em [`../tests/allset.test.mjs`](../tests/allset.test.mjs).
 - [`base.js`](base.js): dados de cada módulo, tela inicial e peças de tela comuns.
 - [`compras.js`](compras.js), [`tarefas.js`](tarefas.js), [`manutencao.js`](manutencao.js), [`agenda.js`](agenda.js), [`festas.js`](festas.js): um arquivo por módulo.

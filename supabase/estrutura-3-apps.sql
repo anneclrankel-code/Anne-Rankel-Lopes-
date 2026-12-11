@@ -428,6 +428,37 @@ insert into allset.tipos_viagem (id, nome, icone, descricao, ordem, sempre, iten
 on conflict (id) do nothing;
 
 
+-- ---------- Dados de todos os módulos do app (viagens, compras, tarefas, festas…) ----------
+-- Cada registro é um "documento" do app, guardado como JSON dentro da casa.
+create table if not exists allset.documentos (
+  casa_id        uuid not null references allset.casas (id) on delete cascade,
+  colecao        text not null check (colecao ~ '^[a-z][A-Za-z0-9_-]{0,39}$'),
+  doc_id         text not null check (length(doc_id) between 1 and 120),
+  dados          jsonb not null default '{}'::jsonb check (pg_column_size(dados) < 1000000),
+  atualizado_em  timestamptz not null default now(),
+  atualizado_por uuid default auth.uid(),
+  primary key (casa_id, colecao, doc_id)
+);
+create index if not exists documentos_atualizacao_idx on allset.documentos (casa_id, atualizado_em);
+
+create or replace function allset.marcar_documento()
+returns trigger language plpgsql set search_path = ''
+as $$
+begin
+  new.atualizado_em  := now();
+  new.atualizado_por := auth.uid();
+  return new;
+end;
+$$;
+drop trigger if exists documento_atualizado on allset.documentos;
+create trigger documento_atualizado before insert or update on allset.documentos
+  for each row execute function allset.marcar_documento();
+
+alter table allset.documentos enable row level security;
+drop policy if exists "membros da casa" on allset.documentos;
+create policy "membros da casa" on allset.documentos for all to authenticated
+  using (allset.eh_membro(casa_id)) with check (allset.eh_membro(casa_id));
+
 -- =====================================================================
 -- 4. PERMISSÕES DA API (necessárias para schemas próprios)
 --    Visitantes sem login (anon) só alcançam o schema; as tabelas não.

@@ -417,6 +417,7 @@ let perfis = {};       // id -> perfil de viajante (quem vai)
 let climas = {};       // id -> clima (escolhido pelo usuário)
 let trips = {};        // id -> viagem
 let db = null, user = null, dict = null, dictDenied = false, listening = false;
+let NUVEM = null;   // ponte com o Supabase (allset/nuvem.js), quando allset/config.js está preenchido
 const dirty = new Set(), deleted = new Set(), timers = {}, chains = {}, versions = {};
 let pendingRender = false;
 const colapsados = new Set();   // recolhidos à mão
@@ -920,7 +921,7 @@ function viagemView(id){
 function modalView(){
   const c=state.confirm; if(!c) return "";
   return `<div class="modal" data-act="cancel"><div class="box" data-stop="1"><h2>${esc(c.titulo)}</h2>${c.msg?`<p>${esc(c.msg)}</p>`:""}
-    ${c.input!==undefined?`<input id="modalInput" class="minput" value="${esc(c.input)}" maxlength="40">`:""}
+    ${c.input!==undefined?`<input id="modalInput" class="minput" value="${esc(c.input)}" ${c.senha?'type="password" autocomplete="new-password" placeholder="Nova senha (mín. 6)" maxlength="72"':'maxlength="40"'}>`:""}
     <div class="acts"><button data-act="cancel">Cancelar</button><button class="ok ${c.input!==undefined?"neutral":""}" data-act="okconfirm">${esc(c.ok)}</button></div></div></div>`;
 }
 function render(){
@@ -939,13 +940,16 @@ const ICON_G = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4"
 function authView(){
   const A=state.auth;
   const topo = `<div class="auth-top">${botaoTema()}</div>`;
-  const aviso = `<p class="demo-note">🔒 Modo demonstração: nenhuma senha é salva ou enviada.</p>`;
+  const aviso = NUVEM ? `<p class="demo-note">🔒 Login seguro: seus dados ficam guardados na nuvem, só para a sua família.</p>
+      <p class="troca"><button data-act="testarDemo">Só quero testar (modo demonstração)</button></p>`
+    : `<p class="demo-note">🔒 Modo demonstração: nenhuma senha é salva ou enviada.</p>`;
+  const info = A.info ? `<p class="demo-note">${esc(A.info)}</p>` : "";
   if(sessao && !sessao.nome){
     return `${topo}<div class="auth">${LOGO}<h1>Boas-vindas! 👋</h1><p class="sub">Como podemos te chamar?</p>
       <form id="fNome" autocomplete="off"><label>Seu nome<input name="nome" value="${esc(A.nome)}" placeholder="Ex.: Ana" maxlength="40"></label>
       ${A.erro?`<p class="erro">${esc(A.erro)}</p>`:""}<button type="submit" class="primary">Começar</button></form></div>`;
   }
-  const google = `<button type="button" class="google" data-act="google" ${A.carregando?"disabled":""}>${A.carregando?'<span class="spin"></span> Conectando…':ICON_G+" Continuar com Google"}</button>
+  const google = NUVEM ? "" : `<button type="button" class="google" data-act="google" ${A.carregando?"disabled":""}>${A.carregando?'<span class="spin"></span> Conectando…':ICON_G+" Continuar com Google"}</button>
     <div class="ou"><span>ou</span></div>`;
   if(A.tela==="cadastro"){
     return `${topo}<div class="auth">${LOGO}<p class="eyebrow">AllSet</p><h1>Criar conta</h1><p class="sub">Organize a rotina da casa sem esquecer nada.</p>${google}
@@ -954,8 +958,8 @@ function authView(){
         <label>E-mail<input name="email" type="email" value="${esc(A.email)}" placeholder="voce@email.com"></label>
         <label>Senha<input name="senha" type="password" placeholder="Mínimo de 6 caracteres" autocomplete="new-password"></label>
         <label class="check"><input type="checkbox" name="termos"> <span>Li e aceito os termos de uso e a política de privacidade</span></label>
-        ${A.erro?`<p class="erro">${esc(A.erro)}</p>`:""}
-        <button type="submit" class="primary">Criar conta</button></form>
+        ${A.erro?`<p class="erro">${esc(A.erro)}</p>`:""}${info}
+        <button type="submit" class="primary" ${A.carregando?"disabled":""}>${A.carregando?'<span class="spin"></span> Criando…':"Criar conta"}</button></form>
       <p class="troca">Já tem conta? <button data-act="authTela" data-t="login">Entrar</button></p>${aviso}</div>`;
   }
   return `${topo}<div class="auth">${LOGO}<p class="eyebrow">AllSet</p><h1>Sua casa organizada,<br>sem esquecer nada.</h1>
@@ -964,8 +968,8 @@ function authView(){
       <label>E-mail<input name="email" type="email" value="${esc(A.email)}" placeholder="voce@email.com"></label>
       <label>Senha<input name="senha" type="password" placeholder="Sua senha" autocomplete="current-password"></label>
       <div class="esq"><button type="button" data-act="esqueci">Esqueci minha senha</button></div>
-      ${A.erro?`<p class="erro">${esc(A.erro)}</p>`:""}
-      <button type="submit" class="primary">Entrar</button></form>
+      ${A.erro?`<p class="erro">${esc(A.erro)}</p>`:""}${info}
+      <button type="submit" class="primary" ${A.carregando?"disabled":""}>${A.carregando?'<span class="spin"></span> Entrando…':"Entrar"}</button></form>
     <p class="troca">Ainda não tem conta? <button data-act="authTela" data-t="cadastro">Criar conta</button></p>${aviso}</div>`;
 }
 const emailOk = e => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
@@ -989,9 +993,16 @@ document.addEventListener("click", e=>{
     case "tema": { const n=temaAtual()==="dark"?"light":"dark"; document.documentElement.dataset.theme=n; try{localStorage.setItem("tema",n);}catch(e){} render(); break; }
     case "google": if(state.auth.carregando) break; state.auth.carregando=true; state.auth.erro=""; render();
       setTimeout(()=>{ state.auth.carregando=false; entrar({nome:"", email:"", via:"google"}); }, 1200); break;
-    case "authTela": state.auth.tela=el.dataset.t; state.auth.erro=""; render(); break;
-    case "esqueci": toast(state.auth.email&&emailOk(state.auth.email) ? "Enviamos um link de recuperação para "+state.auth.email+" (demonstração)" : "Digite seu e-mail acima para recuperar a senha"); break;
-    case "conta": state.confirm={titulo:sessao.nome, msg:(sessao.email||(sessao.via==="google"?"Conectado com Google":""))+" · Modo demonstração", ok:"Sair", fn:()=>{ sessao=null; salvarSessao(); state.view="inicio"; }}; render(); break;
+    case "authTela": state.auth.tela=el.dataset.t; state.auth.erro=""; state.auth.info=""; render(); break;
+    case "testarDemo": NUVEM=null; try{ sessao=JSON.parse(localStorage.getItem("sessao-demo")||"null"); }catch(e){ sessao=null; }
+      state.auth={tela:"login",nome:"",email:"",erro:"",carregando:false}; modoDemo(); break;
+    case "esqueci": if(NUVEM){ const em=(state.auth.email||"").trim();
+        if(!emailOk(em)){ toast("Digite seu e-mail acima para recuperar a senha"); break; }
+        NUVEM.lembrarSenha(em).then(()=>toast("Enviamos um link para "+em+". Abra no mesmo aparelho."),e=>toast(NUVEM.mensagemErro(e))); break; }
+      toast(state.auth.email&&emailOk(state.auth.email) ? "Enviamos um link de recuperação para "+state.auth.email+" (demonstração)" : "Digite seu e-mail acima para recuperar a senha"); break;
+    case "conta": if(NUVEM){ state.confirm={titulo:sessao.nome, msg:sessao.email+" · Dados salvos na nuvem", ok:"Sair",
+        fn:()=>{ if(db&&db.parar) db.parar(); NUVEM.sair().then(()=>location.reload()); }}; render(); break; }
+      state.confirm={titulo:sessao.nome, msg:(sessao.email||(sessao.via==="google"?"Conectado com Google":""))+" · Modo demonstração", ok:"Sair", fn:()=>{ sessao=null; salvarSessao(); state.view="inicio"; }}; render(); break;
     case "tab": state.tab=el.dataset.tab; render(); break;
     case "nova": state.view="nova"; state.form=novoForm(); render(); window.scrollTo(0,0); break;
     case "home": state.view="home"; render(); window.scrollTo(0,0); break;
@@ -1059,9 +1070,12 @@ document.addEventListener("submit", e=>{
   if(eventoModulo("submit",e)) return;
   const A=state.auth, fd = n => (e.target.elements[n]||{}).value || "";
   if(e.target.id==="fLogin"){
-    const email=fd("email").trim(), senha=fd("senha");
+    const email=fd("email").trim(), senha=fd("senha"); A.info="";
     if(!emailOk(email)) A.erro="Digite um e-mail válido.";
     else if(senha.length<6) A.erro="A senha precisa ter pelo menos 6 caracteres.";
+    else if(NUVEM){ if(A.carregando) return; A.erro=""; A.carregando=true; render();
+      NUVEM.entrar(email,senha).then(u=>{ A.carregando=false; abrirNuvem(u); }, err=>{ A.carregando=false; A.erro=NUVEM.mensagemErro(err); render(); });
+      return; }
     else { entrar({nome:nomeDoEmail(email), email, via:"email"}); return; }
     render(); return;
   }
@@ -1071,6 +1085,12 @@ document.addEventListener("submit", e=>{
     else if(!emailOk(email)) A.erro="Digite um e-mail válido.";
     else if(senha.length<6) A.erro="A senha precisa ter pelo menos 6 caracteres.";
     else if(!termos) A.erro="Para continuar, aceite os termos de uso.";
+    else if(NUVEM){ if(A.carregando) return; A.erro=""; A.info=""; A.carregando=true; render();
+      NUVEM.criarConta(nome,email,senha).then(r=>{ A.carregando=false;
+        if(r.usuario){ abrirNuvem(Object.assign(r.usuario,{nome:r.usuario.nome||nome})); return; }
+        A.tela="login"; A.email=email; A.info="Conta criada! Enviamos um e-mail de confirmação para "+email+". Clique no link e depois entre aqui."; render();
+      }, err=>{ A.carregando=false; A.erro=NUVEM.mensagemErro(err); render(); });
+      return; }
     else { entrar({nome, email, via:"email"}); return; }
     render(); return;
   }
@@ -1132,10 +1152,14 @@ function modoDemo(){
 }
 (async function init(){
   render();
-  if(!(window.claude && window.claude.use)){ modoDemo(); return; }
+  if(!(window.claude && window.claude.use)){ if(STANDALONE && await iniciarNuvem()) return; modoDemo(); return; }
   const [d,u,dc] = await Promise.all([use("db"),use("user"),VOZ?use("dictation"):Promise.resolve(null)]);
   user=u; dict=dc; ligarVoz();
   if(!d){ modoDemo(); return; }
+  usarBase(d);
+})();
+// Liga o app a uma base de dados (a do artefato no Claude ou o Supabase) e passa a ouvir as mudanças.
+async function usarBase(d){
   db=d; iniciarColecoesDB();
   try{ if(user && user.can){ const w=await user.can("data.write"); if(w===false) state.readonly=true; } }catch(e){}
   let got={m:false,v:false,p:false,c:false}, fresh={m:false,v:false,p:false,c:false};
@@ -1166,7 +1190,35 @@ function modoDemo(){
     trips=nt;
     got.v=true; if(!s.metadata.fromCache) fresh.v=true; pronto();
   }, falha);
-})();
+}
+// ---------- Supabase (versão publicada, com allset/config.js preenchido) ----------
+async function iniciarNuvem(){
+  let m;
+  try{ m=await import("./nuvem.js"); if(!(await m.iniciar())) return false; }
+  catch(e){ console.warn("AllSet: Supabase indisponível, usando a demonstração.", e); return false; }
+  NUVEM=m; sessao=null;
+  m.aoRecuperarSenha(()=>{ state.confirm={titulo:"Criar nova senha", msg:"Digite a nova senha da sua conta.", ok:"Salvar senha", input:"", senha:true,
+    fn:v=>{ if(!v||v.length<6){ toast("A senha precisa ter pelo menos 6 caracteres."); return; }
+      NUVEM.trocarSenha(v).then(()=>toast("Senha alterada! ✅"),e=>toast(NUVEM.mensagemErro(e))); }}; render(); });
+  let u=null; try{ u=await m.usuarioAtual(); }catch(e){}
+  if(u) await abrirNuvem(u); else { state.loading=false; render(); }
+  return true;
+}
+async function abrirNuvem(u){
+  sessao={nome:u.nome||nomeDoEmail(u.email)||"Você", email:u.email, via:"nuvem"};
+  state.auth={tela:"login",nome:"",email:"",erro:"",carregando:false}; state.view="inicio"; state.loading=true; render();
+  try{
+    const casaId=await NUVEM.abrirCasa(sessao.nome);
+    const d=NUVEM.criarDB(casaId,{modelos:SEED_DEMO.modelos, perfis:SEED_DEMO.perfis, climas:SEED_DEMO.climas});
+    await d.pronto();
+    state.mode="db"; usarBase(d);
+    toast("Olá, "+sessao.nome.split(" ")[0]+"! 👋");
+  }catch(e){
+    console.error(e); sessao=null; state.loading=false;
+    state.auth.erro="Entrei, mas não consegui abrir os dados da sua casa. Confira se o script do banco foi rodado e se o schema allset está liberado em Data API. ("+(e&&e.message||e)+")";
+    render();
+  }
+}
 </script>
 </body>
 </html>
